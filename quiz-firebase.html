@@ -366,8 +366,8 @@
   </div>
 
   <div class="info-box">
-    <div class="info-linha"><span class="ic">📝</span> 8 questões por tentativa</div>
-    <div class="info-linha"><span class="ic">🔄</span> Até 3 tentativas com questões diferentes</div>
+    <div class="info-linha"><span class="ic">📝</span> <span id="info-questoes">8 questões por tentativa</span></div>
+    <div class="info-linha"><span class="ic">🔄</span> <span id="info-tentativas">Até 3 tentativas com questões diferentes</span></div>
     <div class="info-linha"><span class="ic">🏆</span> Sua maior nota será registrada</div>
     <div class="info-linha"><span class="ic">⏱</span> 60 minutos para as tentativas na escola</div>
   </div>
@@ -593,6 +593,21 @@ function avisoEntrada(texto, erro) {
   el.style.color = erro ? 'var(--vermelho)' : 'var(--cinza-600)';
 }
 
+// Quantas questões de cada assunto, como o professor definiu na turma.
+// Valor inválido, total 0 ou acima de 8: volta ao padrão 3/3/2.
+function distribuicaoDaTurma(d) {
+  const padrao = { sequencial: 3, condicional: 3, laco: 2 };
+  if (!d) return padrao;
+  const r = {};
+  for (const cat of ['sequencial', 'condicional', 'laco']) {
+    const n = Number(d[cat]);
+    if (!Number.isInteger(n) || n < 0 || n > QUESTOES[cat].length) return padrao;
+    r[cat] = n;
+  }
+  const total = r.sequencial + r.condicional + r.laco;
+  return total >= 1 && total <= 8 ? r : padrao;
+}
+
 function categoriaDa(id) {
   for (const cat of ['sequencial', 'condicional', 'laco']) {
     if (QUESTOES[cat].some(q => q.id === id)) return cat;
@@ -615,12 +630,11 @@ document.getElementById('btn-google').addEventListener('click', async () => {
     estado.prazo = cfg.prazo;
     if (cfg.duracaoMin) estado.segundosRestantes = cfg.duracaoMin * 60;
     if (cfg.maxTentativas) estado.maxTentativas = cfg.maxTentativas;
-    if (cfg.distribuicao) estado.distribuicao = { ...estado.distribuicao, ...cfg.distribuicao };
+    estado.distribuicao = distribuicaoDaTurma(cfg.distribuicao);
     const soma = estado.distribuicao.sequencial + estado.distribuicao.condicional + estado.distribuicao.laco;
-    if (cfg.questoesPorTentativa && cfg.questoesPorTentativa !== soma) {
-      console.warn('questoesPorTentativa diferente da soma da distribuição; usando a soma:', soma);
-    }
     estado.questoesPorTentativa = soma;
+    document.getElementById('info-questoes').textContent = `${soma} questões por tentativa`;
+    document.getElementById('info-tentativas').textContent = `Até ${estado.maxTentativas} tentativas com questões diferentes`;
     if (!verificarPrazo()) return;
 
     // Retoma tentativas já gravadas (página recarregada ou outro aparelho)

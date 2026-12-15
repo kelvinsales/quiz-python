@@ -929,3 +929,57 @@ QUESTOES.laco.push(
     }
 
 );
+
+// =====================================================
+// LAÇO — questões 15, 16 e 19 (banco com 20 de cada assunto)
+// =====================================================
+QUESTOES.laco.push(
+
+  {
+    id: "laco15",
+    tipo: "completar",
+    parametros: () => ({ q: [3, 4, 5][Math.floor(Math.random() * 3)] }),
+    gerar: (p) => ({
+      enunciado: `O programa pergunta quantos alunos há na turma, lê a nota de cada um e mostra cada nota. A turma de hoje tem ${p.q} alunos, mas o programa deve servir para turmas de qualquer tamanho.`,
+      pergunta: "O que deve substituir ___ para o laço ler uma nota de cada aluno?",
+      codigo: `quantidade = int(input("Quantos alunos? "))\n\nfor i in range(___):\n    nota = float(input(f"Nota do aluno {i+1}: "))\n    print(f"Aluno {i+1}: {nota}")`,
+      lacuna: "quantidade",
+      alternativas: ["quantidade", `${p.q}`, "nota", "quantidade + 1"],
+      correta: 0,
+      gabarito: `O número de repetições deve vir da variável que guardou o que o usuário digitou: <code>range(quantidade)</code>. Escrever <code>${p.q}</code> só funciona para uma turma de ${p.q} alunos. <code>quantidade + 1</code> leria uma nota a mais, e <code>nota</code> ainda nem existe quando o laço começa.`
+    })
+  },
+
+  {
+    id: "laco16",
+    tipo: "erro",
+    parametros: () => ({ n: [3, 4, 5][Math.floor(Math.random() * 3)] }),
+    gerar: (p) => ({
+      enunciado: `Um caixa deve ler o preço de ${p.n} produtos, somar todos e mostrar o total da compra no final.`,
+      pergunta: "O código abaixo tem um erro. Qual é o problema?",
+      codigo: `total = 0\nfor i in range(${p.n}):\n    preco = float(input(f"Preço do produto {i+1}: "))\ntotal = total + preco\n\nprint(f"Total da compra: R$ {total}")`,
+      alternativas: [
+        "A linha total = total + preco está sem recuo, fora do laço, e só soma o último preço",
+        "total = 0 deveria estar dentro do laço",
+        `range(${p.n}) deveria ser range(${p.n + 1})`,
+        "O print deveria estar dentro do laço"
+      ],
+      correta: 0,
+      gabarito: `O que se repete é só o que está com recuo abaixo do <code>for</code>. Como <code>total = total + preco</code> está sem recuo, ela roda uma vez só, depois do laço, e soma apenas o último preço lido. Ela deve ficar com recuo, logo abaixo da leitura do preço.`
+    })
+  },
+
+  {
+    id: "laco19",
+    tipo: "identificar",
+    parametros: () => ({ d: [3, 4, 5, 6][Math.floor(Math.random() * 4)] }),
+    gerar: (p) => ({
+      enunciado: `Um programa pergunta por quantos dias o aluno estudou, lê as horas de estudo de cada dia e mostra o total de horas. Na primeira pergunta, o aluno digita <b>${p.d}</b>.`,
+      pergunta: "Ao todo, quantas vezes o programa pede um valor ao usuário?",
+      codigo: `dias = int(input("Quantos dias? "))\ntotal = 0\n\nfor i in range(dias):\n    horas = float(input(f"Horas de estudo no dia {i+1}: "))\n    total = total + horas\n\nprint(f"Total de horas: {total}")`,
+      alternativas: [`${p.d + 1} vezes`, `${p.d} vezes`, `${p.d - 1} vezes`, "1 vez"],
+      correta: 0,
+      gabarito: `O primeiro <code>input()</code>, fora do laço, roda uma vez e pergunta quantos dias. Depois, o <code>input()</code> de dentro do laço roda ${p.d} vezes, uma por dia. Ao todo são ${p.d} + 1 = ${p.d + 1} vezes.`
+    })
+  }
+);

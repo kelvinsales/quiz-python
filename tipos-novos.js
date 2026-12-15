@@ -414,4 +414,223 @@ print(f"Total: {total}")`,
       }
     }
   );
+
+  // ---------------------------------------------------
+  // Banco com 20 de cada assunto (15/12)
+  // ---------------------------------------------------
+  QUESTOES.sequencial.push(
+
+    {
+      id: "seq19",
+      tipo: "saida",
+      parametros: () => ({ s: sortear([100, 150, 200, 250]), g: sortear([30, 40, 50]), d: sortear([10, 20]) }),
+      gerar: (p) => {
+        const fim = p.s - p.g + p.d;
+        return {
+          enunciado: `Um aplicativo de cantina lê o saldo do cartão do aluno, desconta um lanche de R$ ${p.g}, soma uma recarga de R$ ${p.d} e mostra o saldo final. O saldo digitado foi <b>${p.s}</b>.`,
+          pergunta: "O que aparece na tela?",
+          codigo: `saldo = int(input("Saldo do cartão: "))\n\nsaldo = saldo - ${p.g}\nsaldo = saldo + ${p.d}\n\nprint(f"Saldo final: R$ {saldo}")`,
+          alternativas: [`Saldo final: R$ ${fim}`, `Saldo final: R$ ${p.s - p.g}`, `Saldo final: R$ ${p.s + p.d}`, `Saldo final: R$ ${p.s}`],
+          correta: 0,
+          gabarito: `A variável <code>saldo</code> vai mudando linha a linha: começa em ${p.s}, passa a ${p.s - p.g} depois do lanche e a ${fim} depois da recarga. O <code>print</code> mostra o valor que ela tem quando ele é executado, ${fim}.`
+        };
+      }
+    },
+
+    {
+      id: "seq20",
+      tipo: "comparar",
+      parametros: () => ({ par: sortear([0, 1]), trocar: Math.random() < 0.5 }),
+      gerar: (p) => {
+        const pares = [
+          {
+            enunciado: "Uma loja lê a quantidade de itens de dois pedidos, soma as duas e mostra o total de itens.",
+            codigo1:
+`pedido1 = int(input("Itens do pedido 1: "))
+pedido2 = int(input("Itens do pedido 2: "))
+
+total = pedido1 + pedido2
+
+print(f"Total de itens: {total}")`,
+            codigo2:
+`pedido1 = input("Itens do pedido 1: ")
+pedido2 = input("Itens do pedido 2: ")
+
+total = int(pedido1) + int(pedido2)
+
+print(f"Total de itens: {total}")`,
+            certo1: true, certo2: true,
+            gabarito: () => `Os dois funcionam. O que importa é que os textos lidos pelo <code>input()</code> virem números antes da soma. Um código converte na entrada, com <code>int(input(...))</code>; o outro converte no processamento, com <code>int(pedido1) + int(pedido2)</code>.`
+          },
+          {
+            enunciado: "Uma loja lê a quantidade de itens de dois pedidos, soma as duas e mostra o total de itens.",
+            codigo1:
+`pedido1 = input("Itens do pedido 1: ")
+pedido2 = input("Itens do pedido 2: ")
+
+total = pedido1 + pedido2
+
+print(f"Total de itens: {total}")`,
+            codigo2:
+`pedido1 = int(input("Itens do pedido 1: "))
+pedido2 = int(input("Itens do pedido 2: "))
+
+total = pedido1 + pedido2
+
+print(f"Total de itens: {total}")`,
+            certo1: false, certo2: true,
+            gabarito: (errado, certo) => `No código ${errado}, o <code>input()</code> devolve texto, e o <code>+</code> junta os textos: com 2 e 3, aparece 23. O código ${certo} converte com <code>int()</code> na entrada, e o <code>+</code> soma os números.`
+          }
+        ];
+        return montarComparar(pares[p.par], p.trocar);
+      }
+    }
+  );
+
+  QUESTOES.condicional.push(
+
+    {
+      id: "cond19",
+      tipo: "saida",
+      parametros: () => sortear([{ idade: 15, ing: "s" }, { idade: 14, ing: "s" }, { idade: 13, ing: "s" }, { idade: 16, ing: "n" }]),
+      gerar: (p) => {
+        const ok = p.idade >= 14 && p.ing === "s";
+        const lib = "Situação: Entrada liberada", neg = "Situação: Entrada negada";
+        const motivo = ok ? `${p.idade} &gt;= 14 é verdadeiro e a resposta é "s", então as duas partes do <code>and</code> são verdadeiras e o <code>if</code> é executado.`
+          : p.ing === "n" ? `A idade passa no teste, mas a resposta foi "n". Com <code>and</code>, basta uma parte falsa para a condição toda ser falsa, então o <code>else</code> é executado.`
+          : `${p.idade} &gt;= 14 é falso. Com <code>and</code>, basta uma parte falsa para a condição toda ser falsa, então o <code>else</code> é executado.`;
+        return {
+          enunciado: `Um show só libera a entrada de quem tem 14 anos ou mais <b>e</b> tem ingresso. O programa lê a idade e se a pessoa tem ingresso, decide o acesso e mostra a situação. Foram digitados <b>${p.idade}</b> e <b>${p.ing}</b>.`,
+          pergunta: "O que aparece na tela?",
+          codigo: `idade = int(input("Idade: "))\ningresso = input("Tem ingresso? (s/n): ")\n\nif idade >= 14 and ingresso == "s":\n    acesso = "Entrada liberada"\nelse:\n    acesso = "Entrada negada"\n\nprint(f"Situação: {acesso}")`,
+          alternativas: [ok ? lib : neg, ok ? neg : lib, `${lib}\n${neg}`, "Situação: {acesso}"],
+          correta: 0,
+          gabarito: motivo
+        };
+      }
+    },
+
+    {
+      id: "cond20",
+      tipo: "ordenar",
+      parametros: () => ({}),
+      gerar: () => {
+        const linhas = [
+          `consumo = float(input("Consumo do mês (kWh): "))`,
+          `if consumo <= 100:`,
+          `    faixa = "verde"`,
+          `elif consumo <= 200:`,
+          `    faixa = "amarela"`,
+          `else:`,
+          `    faixa = "vermelha"`,
+          `print(f"Faixa de consumo: {faixa}")`
+        ];
+        return {
+          enunciado: "Monte um programa que lê o consumo de energia do mês, classifica numa faixa e mostra o resultado: até 100 kWh é \"verde\", acima de 100 até 200 kWh é \"amarela\" e acima de 200 kWh é \"vermelha\".",
+          pergunta: "Toque nas linhas na ordem em que elas devem ficar no programa.",
+          codigo: linhas.join("\n"),
+          linhas,
+          aceitas: [],
+          gabarito: `<b>Entrada:</b> a leitura do consumo. <b>Processamento:</b> o <code>if</code>, depois o <code>elif</code> e por último o <code>else</code>, cada um com a sua linha de recuo logo abaixo. <b>Saída:</b> o <code>print</code>, sem recuo, depois da decisão.`
+        };
+      }
+    }
+  );
+
+  QUESTOES.laco.push(
+
+    {
+      id: "laco14",
+      tipo: "saida",
+      parametros: () => ({ n: sortear([3, 4, 5]), v: sortear([5, 10]) }),
+      gerar: (p) => ({
+        enunciado: `Num jogo, o jogador ganha ${p.v} pontos a cada rodada completa. O programa simula as rodadas e mostra os pontos no final.`,
+        pergunta: "O que aparece na tela?",
+        codigo: `pontos = 0\n\nfor i in range(${p.n}):\n    pontos = pontos + ${p.v}\n\nprint(f"Pontos: {pontos}")`,
+        alternativas: [`Pontos: ${p.n * p.v}`, `Pontos: ${(p.n - 1) * p.v}`, `Pontos: ${(p.n + 1) * p.v}`, `Pontos: ${p.v}`],
+        correta: 0,
+        gabarito: `<code>range(${p.n})</code> faz o laço rodar ${p.n} vezes. A cada volta, <code>pontos</code> ganha ${p.v}, e o valor anterior não se perde. Depois de ${p.n} voltas, <code>pontos</code> vale ${p.n} × ${p.v} = ${p.n * p.v}. O <code>print</code> está fora do laço, então aparece uma vez só.`
+      })
+    },
+
+    {
+      id: "laco17",
+      tipo: "ordenar",
+      parametros: () => ({}),
+      gerar: () => {
+        const linhas = [
+          `quantidade = int(input("Quantos produtos? "))`,
+          `total = 0`,
+          `for i in range(quantidade):`,
+          `    preco = float(input(f"Preço do produto {i+1}: "))`,
+          `    total = total + preco`,
+          `print(f"Total da compra: R$ {total}")`
+        ];
+        return {
+          enunciado: "Monte um programa que pergunta quantos produtos o cliente comprou, lê o preço de cada um, soma tudo e mostra o total da compra.",
+          pergunta: "Toque nas linhas na ordem em que elas devem ficar no programa.",
+          codigo: linhas.join("\n"),
+          linhas,
+          aceitas: [[1, 0, 2, 3, 4, 5]], // as duas primeiras linhas podem trocar de lugar
+          gabarito: `Antes do laço: ler a quantidade e zerar o <code>total</code>, em qualquer ordem. O <code>for</code> usa a quantidade lida. Dentro do laço, com recuo, a <b>entrada</b> de cada preço e o <b>processamento</b>, que soma ao total. A <b>saída</b>, o <code>print</code> sem recuo, vem depois do laço.`
+        };
+      }
+    },
+
+    {
+      id: "laco18",
+      tipo: "comparar",
+      parametros: () => ({ par: sortear([0, 1]), trocar: Math.random() < 0.5 }),
+      gerar: (p) => {
+        const pares = [
+          {
+            enunciado: "Um alarme deve mostrar a mensagem \"Acorde!\" exatamente 3 vezes.",
+            codigo1:
+`for i in range(3):
+    print("Acorde!")`,
+            codigo2:
+`print("Acorde!")
+print("Acorde!")
+print("Acorde!")`,
+            certo1: true, certo2: true,
+            gabarito: () => `Os dois mostram "Acorde!" 3 vezes. O laço faz o mesmo trabalho sem repetir a linha: para mostrar 30 vezes, basta trocar 3 por 30 no <code>range</code>.`
+          },
+          {
+            enunciado: "Um alarme deve mostrar a mensagem \"Acorde!\" exatamente 3 vezes.",
+            codigo1:
+`for i in range(1, 3):
+    print("Acorde!")`,
+            codigo2:
+`for i in range(3):
+    print("Acorde!")`,
+            certo1: false, certo2: true,
+            gabarito: (errado, certo) => `No código ${errado}, <code>range(1, 3)</code> gera só 1 e 2, então a mensagem aparece 2 vezes. No código ${certo}, <code>range(3)</code> gera 0, 1 e 2: são 3 voltas.`
+          }
+        ];
+        return montarComparar(pares[p.par], p.trocar);
+      }
+    },
+
+    {
+      id: "laco20",
+      tipo: "saida",
+      parametros: () => ({ n: sortear([2, 3]) }),
+      gerar: (p) => {
+        const voltas = [];
+        for (let i = 0; i < p.n; i++) voltas.push(`Volta ${i}`, "---");
+        const certa = ["Início", ...voltas, "Fim"].join("\n");
+        const tracoFora = ["Início", ...voltas.filter(x => x !== "---"), "---", "Fim"].join("\n");
+        const fimDentro = ["Início", ...voltas.flatMap(x => x === "---" ? ["---", "Fim"] : [x])].join("\n");
+        const deUm = ["Início", ...voltas.map(x => x === "---" ? x : `Volta ${Number(x.split(" ")[1]) + 1}`), "Fim"].join("\n");
+        return {
+          enunciado: "Um aluno escreveu o programa abaixo para treinar a leitura do recuo e quer saber o que ele mostra antes de executar.",
+          pergunta: "O que aparece na tela?",
+          codigo: `print("Início")\n\nfor i in range(${p.n}):\n    print(f"Volta {i}")\n    print("---")\n\nprint("Fim")`,
+          alternativas: [certa, tracoFora, fimDentro, deUm],
+          correta: 0,
+          gabarito: `As duas linhas com recuo, <code>print(f"Volta {i}")</code> e <code>print("---")</code>, formam o bloco do <code>for</code> e se repetem juntas a cada volta. "Início" vem antes do laço e "Fim" depois dele, uma vez cada. O <code>i</code> começa em 0.`
+        };
+      }
+    }
+  );
 })();

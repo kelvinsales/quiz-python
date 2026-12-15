@@ -97,6 +97,19 @@
   .vazio { color: var(--cinza-400); }
   .tempo { font-size: 11px; color: var(--amarelo); margin-left: 4px; }
   .mensagem { text-align: center; color: var(--cinza-600); padding: 32px 0; font-size: 14px; }
+  .config-titulo { font-size: 15px; font-weight: 700; margin: 0 0 12px; }
+  .config-linha { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+  .config-campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--cinza-600); }
+  .config-campo input { width: 90px; font-family: var(--fonte); font-size: 15px; padding: 8px 10px; border: 1px solid var(--cinza-200); border-radius: 8px; }
+  .config-campo .banco { font-size: 12px; color: var(--cinza-400); }
+  .config-total { font-size: 14px; font-weight: 600; padding-bottom: 10px; }
+  .config-aviso { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .config-modo { display: flex; gap: 18px; font-size: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .config-modo label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .config-campo input:disabled { background: var(--cinza-100); color: var(--cinza-600); }
+  .config-aviso.erro { color: var(--vermelho); }
+  .config-aviso.alerta { color: var(--amarelo); }
+  .config-aviso.ok { color: var(--verde); }
   .escondido { display: none !important; }
 </style>
 </head>
@@ -136,6 +149,36 @@
       <div class="turma-info" id="turma-info"></div>
     </div>
 
+    <div class="card" id="card-config">
+      <div class="config-titulo">Questões por tentativa nesta turma</div>
+      <div class="config-modo">
+        <label><input type="radio" name="modo-questoes" value="assunto" checked> Por assunto</label>
+        <label><input type="radio" name="modo-questoes" value="total"> Só o total, dividido entre os assuntos</label>
+      </div>
+      <div class="config-linha">
+        <label class="config-campo escondido" id="campo-total">Total
+          <input type="number" id="q-total-input" min="1" max="8" step="1">
+          <span class="banco">até 8</span>
+        </label>
+        <label class="config-campo">Sequencial
+          <input type="number" id="q-sequencial" min="0" max="8" step="1">
+          <span class="banco" id="banco-sequencial"></span>
+        </label>
+        <label class="config-campo">Condicional
+          <input type="number" id="q-condicional" min="0" max="8" step="1">
+          <span class="banco" id="banco-condicional"></span>
+        </label>
+        <label class="config-campo">Laço
+          <input type="number" id="q-laco" min="0" max="8" step="1">
+          <span class="banco" id="banco-laco"></span>
+        </label>
+        <div class="config-total" id="q-total"></div>
+        <span class="espaco"></span>
+        <button id="btn-salvar-config">Salvar</button>
+      </div>
+      <div class="config-aviso" id="config-aviso"></div>
+    </div>
+
     <div class="resumo">
       <div class="numero"><div class="valor" id="r-alunos">—</div><div class="rotulo">alunos que entraram</div></div>
       <div class="numero"><div class="valor" id="r-fizeram">—</div><div class="rotulo">fizeram ao menos uma tentativa</div></div>
@@ -156,11 +199,13 @@
 
 </div>
 
+<script src="questoes.js"></script>
+<script src="tipos-novos.js"></script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getFirestore, getDocs, collection }
+import { getFirestore, getDocs, collection, doc, updateDoc }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -311,6 +356,127 @@ function mostrarInfoTurma() {
   if (t.maxTentativas) partes.push(`até ${t.maxTentativas} tentativas`);
   if (t.modo) partes.push(t.modo === 'aula' ? 'modo aula' : 'modo casa');
   $('turma-info').textContent = partes.join(' · ');
+  mostrarConfig();
+}
+
+// ---------- questões por tentativa ----------
+const CATEGORIAS = [['sequencial', 'sequencial'], ['condicional', 'condicional'], ['laco', 'laço']];
+const PADRAO = { sequencial: 3, condicional: 3, laco: 2 };
+const MAX_QUESTOES = 8;
+// Tamanho do banco, lido do questoes.js e do tipos-novos.js carregados nesta página
+const banco = cat => (window.QUESTOES && window.QUESTOES[cat]) ? window.QUESTOES[cat].length : 0;
+
+// Modo "só o total": divide igualmente; o que sobra vai primeiro para
+// sequencial e depois para condicional, então o laço nunca fica com mais.
+// Ex.: 8 = 3/3/2, 7 = 3/2/2, 6 = 2/2/2, 5 = 2/2/1, 4 = 2/1/1.
+function dividirTotal(t) {
+  const base = Math.floor(t / 3), resto = t % 3;
+  return { sequencial: base + (resto >= 1 ? 1 : 0), condicional: base + (resto >= 2 ? 1 : 0), laco: base };
+}
+
+function modoAtual() {
+  return document.querySelector('input[name="modo-questoes"]:checked').value;
+}
+
+function trocarModo() {
+  const total = modoAtual() === 'total';
+  $('campo-total').classList.toggle('escondido', !total);
+  for (const [cat] of CATEGORIAS) $('q-' + cat).disabled = total;
+  if (total) {
+    const d = lerConfigAssunto();
+    const t = d.sequencial + d.condicional + d.laco;
+    $('q-total-input').value = Number.isInteger(t) && t >= 1 && t <= MAX_QUESTOES ? t : 8;
+  }
+  conferirConfig();
+}
+
+function mostrarConfig() {
+  const d = estado.turma?.distribuicao || PADRAO;
+  const modo = estado.turma?.modoQuestoes === 'total' ? 'total' : 'assunto';
+  document.querySelector(`input[name="modo-questoes"][value="${modo}"]`).checked = true;
+  $('campo-total').classList.toggle('escondido', modo !== 'total');
+  const somaTurma = CATEGORIAS.reduce((s, [cat]) => s + (Number(d[cat]) || 0), 0);
+  $('q-total-input').value = somaTurma || 8;
+  for (const [cat] of CATEGORIAS) {
+    $('q-' + cat).disabled = modo === 'total';
+    $('q-' + cat).value = Number.isInteger(Number(d[cat])) ? Number(d[cat]) : PADRAO[cat];
+    $('banco-' + cat).textContent = `${banco(cat)} no banco`;
+  }
+  conferirConfig();
+}
+
+function lerConfigAssunto() {
+  const r = {};
+  for (const [cat] of CATEGORIAS) r[cat] = Number($('q-' + cat).value);
+  return r;
+}
+
+function lerConfig() {
+  if (modoAtual() !== 'total') return lerConfigAssunto();
+  const t = Number($('q-total-input').value);
+  if (!Number.isInteger(t) || t < 1 || t > MAX_QUESTOES) return { sequencial: NaN, condicional: NaN, laco: NaN, totalInvalido: true };
+  const d = dividirTotal(t);
+  for (const [cat] of CATEGORIAS) $('q-' + cat).value = d[cat]; // mostra a divisão
+  return d;
+}
+
+// Valida os números e avisa quando as tentativas vão repetir questões
+function conferirConfig() {
+  const d = lerConfig();
+  const aviso = $('config-aviso');
+  const total = d.sequencial + d.condicional + d.laco;
+  $('q-total').textContent = Number.isFinite(total) ? `Total: ${total}` : '';
+  let erro = '';
+  if (d.totalInvalido) { erro = `Escolha um total de 1 a ${MAX_QUESTOES}.`; $('q-total').textContent = ''; }
+  else if (Object.values(d).some(n => !Number.isInteger(n) || n < 0)) erro = 'Use números inteiros, de 0 para cima.';
+  else if (total < 1) erro = 'Escolha ao menos 1 questão.';
+  else if (total > MAX_QUESTOES) erro = `O total passa de ${MAX_QUESTOES}. Diminua algum assunto.`;
+  else {
+    const grande = CATEGORIAS.find(([cat]) => d[cat] > banco(cat));
+    if (grande) erro = `O banco tem só ${banco(grande[0])} questões de ${grande[1]}.`;
+  }
+  $('btn-salvar-config').disabled = !!erro;
+  if (erro) { aviso.className = 'config-aviso erro'; aviso.textContent = erro; return null; }
+
+  const tentativas = Number(estado.turma?.maxTentativas) || 3;
+  const repetem = [];
+  for (const [cat, nome] of CATEGORIAS) {
+    if (!d[cat]) continue;
+    const primeira = Math.floor(banco(cat) / d[cat]) + 1; // tentativa em que o banco acaba
+    if (primeira <= tentativas) repetem.push(`${nome} a partir da tentativa ${primeira}`);
+  }
+  if (repetem.length) {
+    aviso.className = 'config-aviso alerta';
+    aviso.textContent = `Com ${tentativas} tentativas, o aluno vai ver questões repetidas de ${repetem.join(' e de ')}.`;
+  } else {
+    aviso.className = 'config-aviso';
+    aviso.textContent = `Com ${tentativas} tentativas, nenhuma questão se repete para o mesmo aluno.`;
+  }
+  return d;
+}
+
+async function salvarConfig() {
+  const d = conferirConfig();
+  if (!d || !estado.turma) return;
+  const total = d.sequencial + d.condicional + d.laco;
+  const btn = $('btn-salvar-config');
+  btn.disabled = true;
+  try {
+    const modo = modoAtual();
+    await updateDoc(doc(db, 'turmas', estado.turma.id), { distribuicao: d, questoesPorTentativa: total, modoQuestoes: modo });
+    estado.turma.distribuicao = d;
+    estado.turma.questoesPorTentativa = total;
+    estado.turma.modoQuestoes = modo;
+    $('config-aviso').className = 'config-aviso ok';
+    $('config-aviso').textContent = `Salvo. As próximas tentativas desta turma terão ${total} questões.`;
+  } catch (e) {
+    $('config-aviso').className = 'config-aviso erro';
+    $('config-aviso').textContent = e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para mudar a turma.'
+      : 'Não foi possível salvar. Verifique a conexão e tente de novo.';
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function linhasFiltradas() {
@@ -477,6 +643,10 @@ function campoCSV(v) {
 $('sel-turma').addEventListener('change', e => carregarTurma(e.target.value));
 $('btn-atualizar').addEventListener('click', () => estado.turma && carregarTurma(estado.turma.id));
 $('btn-csv').addEventListener('click', baixarCSV);
+for (const [cat] of CATEGORIAS) $('q-' + cat).addEventListener('input', conferirConfig);
+$('q-total-input').addEventListener('input', conferirConfig);
+document.querySelectorAll('input[name="modo-questoes"]').forEach(r => r.addEventListener('change', trocarModo));
+$('btn-salvar-config').addEventListener('click', salvarConfig);
 $('busca').addEventListener('input', desenhar);
 </script>
 </body>
