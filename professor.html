@@ -121,6 +121,10 @@
   .form-turma label.marcar { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--cinza-900); }
   .form-turma label.marcar input { width: auto; }
   .form-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .liberar-texto { font-size: 14px; margin: 0 0 12px; }
+  td.liberacao { font-size: 13px; }
+  td.liberacao .extra { color: var(--verde); margin-right: 8px; }
+  td.liberacao .vencida { color: var(--cinza-400); margin-right: 8px; }
   button.perigo { background: var(--vermelho); }
   button.perigo:hover { background: #B91C1C; }
   .card-apagar { border: 2px solid var(--vermelho-claro); }
@@ -220,6 +224,27 @@
       <div class="config-aviso" id="apagar-aviso"></div>
     </div>
 
+    <div class="card escondido" id="card-liberar">
+      <div class="config-titulo" id="liberar-titulo">Liberar tentativas</div>
+      <p class="liberar-texto" id="liberar-texto"></p>
+      <div class="form-turma">
+        <label>Total de tentativas para este aluno
+          <input type="number" id="l-limite" min="1" max="20" step="1">
+          <span class="dica" id="l-limite-dica"></span>
+        </label>
+        <label>Pode responder até
+          <input type="datetime-local" id="l-prazo">
+          <span class="dica">Vale mesmo com a turma fechada ou com o prazo da turma vencido.</span>
+        </label>
+      </div>
+      <div class="form-botoes">
+        <button id="btn-salvar-liberar">Liberar</button>
+        <button class="secundario escondido" id="btn-remover-liberar">Remover liberação</button>
+        <button class="secundario" id="btn-cancelar-liberar">Cancelar</button>
+      </div>
+      <div class="config-aviso" id="liberar-aviso"></div>
+    </div>
+
     <div class="card" id="card-config">
       <div class="config-titulo">Questões por tentativa nesta turma</div>
       <div class="config-modo">
@@ -276,7 +301,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getFirestore, getDocs, getDoc, setDoc, collection, doc, updateDoc, writeBatch, Timestamp }
+import { getFirestore, getDocs, getDoc, setDoc, deleteDoc, collection, doc, updateDoc, writeBatch, Timestamp }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -374,11 +399,18 @@ async function carregarTurmas(escolher) {
 
 async function carregarTurma(id) {
   estado.turma = estado.turmas.find(t => t.id === id);
+  fecharLiberar();
   mensagem('Carregando...');
   $('linhas').innerHTML = '';
   $('btn-atualizar').disabled = true;
   try {
     const alunosSnap = await getDocs(collection(db, 'turmas', id, 'alunos'));
+    const libSnap = await getDocs(collection(db, 'turmas', id, 'liberacoes'));
+    const liberacoes = {};
+    for (const d of libSnap.docs) {
+      const x = d.data();
+      liberacoes[d.id] = { limite: Number(x.limite) || 0, prazo: x.prazo?.toDate ? x.prazo.toDate() : null };
+    }
     estado.linhas = await Promise.all(alunosSnap.docs.map(async a => {
       const tSnap = await getDocs(collection(db, 'turmas', id, 'alunos', a.id, 'tentativas'));
       const tentativas = tSnap.docs.map(d => d.data())
@@ -388,6 +420,8 @@ async function carregarTurma(id) {
       const ultima = tentativas.reduce((m, t) => (t.data && (!m || t.data > m) ? t.data : m), null);
       const d = a.data();
       return {
+        uid: a.id,
+        liberacao: liberacoes[a.id] || null,
         nome: d.nome || '',
         matricula: d.matricula || '',
         email: d.email || '',
@@ -585,6 +619,7 @@ function desenhar() {
     { campo: 'matricula', texto: 'Matrícula' },
     { campo: 'email', texto: 'E-mail' },
     { campo: 'qtd', texto: 'Tentativas', num: true },
+    { texto: 'Liberação' },
     ...Array.from({ length: n }, (_, i) => ({ texto: `T${i + 1}`, num: true })),
     { campo: 'melhor', texto: 'Melhor nota', num: true },
     { campo: 'ultima', texto: 'Última tentativa' }
@@ -622,6 +657,7 @@ function desenhar() {
     celula(linha, l.matricula || '—');
     celula(linha, l.email, 'email');
     celula(linha, String(l.qtd), 'num');
+    celulaLiberacao(linha, l);
     for (let i = 0; i < n; i++) {
       const t = l.tentativas[i];
       const td = celula(linha, '', 'num');
@@ -651,6 +687,138 @@ function desenhar() {
   else $('mensagem').classList.add('escondido');
 
   atualizarResumo();
+}
+
+// ---------- liberar tentativas para um aluno ----------
+// A liberação fica em turmas/{turma}/liberacoes/{uid}: o total de tentativas
+// que o aluno pode fazer e até quando. Vale mesmo com a turma fechada.
+let liberando = null;
+
+function liberacaoValida(lib) {
+  return !!(lib && lib.prazo && lib.prazo > new Date());
+}
+
+function dataCurta(d) {
+  return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function celulaLiberacao(linha, l) {
+  const td = celula(linha, '', 'liberacao');
+  if (l.liberacao) {
+    const s = document.createElement('span');
+    if (liberacaoValida(l.liberacao)) {
+      s.className = 'extra';
+      s.textContent = `${l.liberacao.limite} até ${dataCurta(l.liberacao.prazo)}`;
+    } else {
+      s.className = 'vencida';
+      s.textContent = 'vencida';
+    }
+    td.appendChild(s);
+  }
+  const b = document.createElement('button');
+  b.className = 'link';
+  b.textContent = l.liberacao ? 'Alterar' : 'Liberar';
+  b.addEventListener('click', () => abrirLiberar(l));
+  td.appendChild(b);
+}
+
+function avisoLiberar(texto, tipo = '') {
+  $('liberar-aviso').textContent = texto;
+  $('liberar-aviso').className = 'config-aviso ' + tipo;
+}
+
+function abrirLiberar(l) {
+  liberando = l;
+  $('card-turma').classList.add('escondido');
+  $('card-apagar').classList.add('escondido');
+  const max = Number(estado.turma?.maxTentativas) || 3;
+  const nome = l.nome || l.email || 'este aluno';
+  $('liberar-titulo').textContent = `Liberar tentativas para ${nome}`;
+  $('liberar-texto').textContent =
+    `Já fez ${l.qtd} ${l.qtd === 1 ? 'tentativa' : 'tentativas'}. A turma permite ${max}.`;
+  const lib = l.liberacao;
+  $('l-limite').value = lib && liberacaoValida(lib) && lib.limite > l.qtd ? lib.limite : Math.max(max, l.qtd) + 1;
+  let prazo;
+  if (lib && liberacaoValida(lib)) {
+    prazo = lib.prazo;
+  } else {
+    prazo = new Date();
+    prazo.setDate(prazo.getDate() + 7);
+    prazo.setHours(23, 59, 0, 0);
+    const daTurma = estado.turma?.prazo?.toDate ? estado.turma.prazo.toDate() : null;
+    if (daTurma && daTurma > prazo) prazo = daTurma;
+  }
+  $('l-prazo').value = paraCampoData(prazo);
+  $('btn-remover-liberar').classList.toggle('escondido', !lib);
+  $('btn-salvar-liberar').disabled = false;
+  avisoLiberar('');
+  atualizarDicaLiberar();
+  $('card-liberar').classList.remove('escondido');
+  $('card-liberar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function fecharLiberar() {
+  liberando = null;
+  $('card-liberar').classList.add('escondido');
+}
+
+function atualizarDicaLiberar() {
+  if (!liberando) return;
+  const limite = parseInt($('l-limite').value, 10);
+  const resta = limite - liberando.qtd;
+  $('l-limite-dica').textContent = Number.isInteger(limite) && resta > 0
+    ? `Poderá fazer mais ${resta} ${resta === 1 ? 'tentativa' : 'tentativas'}.`
+    : `Precisa ser maior que ${liberando.qtd}, o que o aluno já fez.`;
+}
+
+async function salvarLiberar() {
+  const l = liberando, t = estado.turma;
+  if (!l || !t) return;
+  const limite = parseInt($('l-limite').value, 10);
+  if (!Number.isInteger(limite) || limite <= l.qtd || limite > 20) {
+    avisoLiberar(`O total precisa ser de ${l.qtd + 1} a 20.`, 'erro');
+    return;
+  }
+  const prazo = $('l-prazo').value ? new Date($('l-prazo').value) : null;
+  if (!prazo || isNaN(prazo) || prazo <= new Date()) {
+    avisoLiberar('Escolha uma data e hora que ainda não passaram.', 'erro');
+    return;
+  }
+  $('btn-salvar-liberar').disabled = true;
+  avisoLiberar('Salvando...');
+  try {
+    await setDoc(doc(db, 'turmas', t.id, 'liberacoes', l.uid), {
+      limite, prazo: Timestamp.fromDate(prazo), email: l.email || ''
+    });
+  } catch (e) {
+    $('btn-salvar-liberar').disabled = false;
+    avisoLiberar(e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para liberar tentativas.'
+      : 'Não foi possível salvar. Verifique a conexão e tente de novo.', 'erro');
+    return;
+  }
+  l.liberacao = { limite, prazo };
+  fecharLiberar();
+  desenhar();
+  mensagemTurma(`${l.nome || l.email} pode fazer até ${limite} tentativas até ${dataCurta(prazo)}.`);
+}
+
+async function removerLiberar() {
+  const l = liberando, t = estado.turma;
+  if (!l || !t) return;
+  $('btn-remover-liberar').disabled = true;
+  try {
+    await deleteDoc(doc(db, 'turmas', t.id, 'liberacoes', l.uid));
+  } catch (e) {
+    avisoLiberar('Não foi possível remover. Verifique a conexão e tente de novo.', 'erro');
+    $('btn-remover-liberar').disabled = false;
+    return;
+  }
+  $('btn-remover-liberar').disabled = false;
+  l.liberacao = null;
+  fecharLiberar();
+  desenhar();
+  mensagemTurma(`Liberação de ${l.nome || l.email} removida.`);
 }
 
 function celula(linha, texto, classe) {
@@ -756,6 +924,7 @@ function abrirFormTurma(turma) {
   editando = turma || null;
   codigoManual = !!turma;
   $('card-apagar').classList.add('escondido');
+  fecharLiberar();
   $('form-turma-titulo').textContent = turma ? `Editar turma ${turma.nome || turma.id}` : 'Nova turma';
   $('t-nome').value = turma ? (turma.nome || '') : '';
   $('t-codigo').value = turma ? turma.id : '';
@@ -850,6 +1019,7 @@ function mensagemTurma(texto) {
 }
 
 function abrirApagar() {
+  fecharLiberar();
   const t = estado.turma;
   if (!t) return;
   fecharFormTurma();
@@ -882,6 +1052,8 @@ async function apagarTurma() {
       for (const x of tent.docs) refs.push(x.ref);
       refs.push(a.ref);
     }
+    const libs = await getDocs(collection(db, 'turmas', t.id, 'liberacoes'));
+    for (const x of libs.docs) refs.push(x.ref);
     refs.push(doc(db, 'turmas', t.id));
     for (let i = 0; i < refs.length; i += 400) {
       const lote = writeBatch(db);
@@ -926,6 +1098,10 @@ $('t-codigo').addEventListener('input', () => {
 });
 $('btn-cancelar-apagar').addEventListener('click', () => $('card-apagar').classList.add('escondido'));
 $('btn-confirmar-apagar').addEventListener('click', apagarTurma);
+$('l-limite').addEventListener('input', atualizarDicaLiberar);
+$('btn-salvar-liberar').addEventListener('click', salvarLiberar);
+$('btn-remover-liberar').addEventListener('click', removerLiberar);
+$('btn-cancelar-liberar').addEventListener('click', fecharLiberar);
 $('btn-apagar-csv').addEventListener('click', baixarCSV);
 $('btn-copiar-link').addEventListener('click', async () => {
   const texto = $('link-quiz-texto').textContent;

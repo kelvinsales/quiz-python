@@ -625,11 +625,21 @@ document.getElementById('btn-google').addEventListener('click', async () => {
     estado.usuario = await QF.entrar();
     const cfg = await QF.carregarConfig(estado.turma);
     if (!cfg) throw new Error(`Turma "${estado.turma}" não encontrada.`);
-    if (!cfg.aberto) throw new Error('O quiz desta turma está fechado.');
+    // Liberação do professor só para este aluno: mais tentativas e outro prazo,
+    // mesmo com a turma fechada. As regras do banco conferem de novo.
+    const lib = await QF.carregarLiberacao(estado.turma);
+    const agora = new Date();
+    const libValida = !!(lib && lib.prazo && lib.prazo > agora && lib.limite > 0);
+    const turmaValida = cfg.aberto && (!cfg.prazo || cfg.prazo >= agora);
+    if (!cfg.aberto && !libValida) throw new Error('O quiz desta turma está fechado.');
     estado.emCasa = cfg.modo !== 'aula';
     estado.prazo = cfg.prazo;
     if (cfg.duracaoMin) estado.segundosRestantes = cfg.duracaoMin * 60;
     if (cfg.maxTentativas) estado.maxTentativas = cfg.maxTentativas;
+    if (libValida) {
+      estado.maxTentativas = turmaValida ? Math.max(estado.maxTentativas, lib.limite) : lib.limite;
+      if (!turmaValida || !cfg.prazo || lib.prazo > cfg.prazo) estado.prazo = lib.prazo;
+    }
     estado.distribuicao = distribuicaoDaTurma(cfg.distribuicao);
     const soma = estado.distribuicao.sequencial + estado.distribuicao.condicional + estado.distribuicao.laco;
     estado.questoesPorTentativa = soma;
@@ -647,6 +657,12 @@ document.getElementById('btn-google').addEventListener('click', async () => {
       const cat = categoriaDa(id);
       if (cat) estado.questoesUsadas[cat].push(id);
     }));
+    if (estado.tentativaAtual > 0) {
+      const restam = Math.max(0, estado.maxTentativas - estado.tentativaAtual);
+      document.getElementById('info-tentativas').textContent =
+        `Você já fez ${estado.tentativaAtual} de ${estado.maxTentativas} tentativas; ` +
+        (restam === 0 ? 'não restam tentativas' : restam === 1 ? 'resta 1' : `restam ${restam}`);
+    }
 
     const aluno = await QF.carregarAluno(estado.turma);
     document.getElementById('entrada-conta').textContent = estado.usuario.email;

@@ -42,6 +42,19 @@ async function carregarConfig(turma) {
   return { ...c, prazo: c.prazo && c.prazo.toDate ? c.prazo.toDate() : null };
 }
 
+// Tentativas liberadas pelo professor só para este aluno (ou null).
+async function carregarLiberacao(turma) {
+  try {
+    const snap = await getDoc(doc(db, 'turmas', turma, 'liberacoes', auth.currentUser.uid));
+    if (!snap.exists()) return null;
+    const l = snap.data();
+    return { limite: Number(l.limite) || 0, prazo: l.prazo && l.prazo.toDate ? l.prazo.toDate() : null };
+  } catch (e) {
+    console.warn('Liberação:', e);
+    return null;
+  }
+}
+
 async function carregarAluno(turma) {
   const uid = auth.currentUser.uid;
   const snap = await getDoc(doc(db, 'turmas', turma, 'alunos', uid));
@@ -82,7 +95,7 @@ async function salvarTentativa(turma, numero, dados) {
 async function sair() { await signOut(auth); }
 
 window.QuizFirebase = {
-  entrar, carregarConfig, carregarAluno, salvarAluno,
+  entrar, carregarConfig, carregarLiberacao, carregarAluno, salvarAluno,
   carregarTentativas, salvarTentativa, sair
 };
 window.dispatchEvent(new Event('quizfirebase-pronto'));
