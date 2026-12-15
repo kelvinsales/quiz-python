@@ -310,6 +310,16 @@
   .encerrado-titulo { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
   .encerrado-sub { font-size: 14px; color: var(--cinza-600); line-height: 1.6; }
 
+  /* ---- QUESTÃO DE ORDENAR AS LINHAS ---- */
+  .montagem-vazia { color: #94A3B8; font-family: var(--fonte, inherit); white-space: normal; }
+  .linha-montada { cursor: pointer; border-radius: 4px; padding: 0 4px; }
+  .linha-montada:hover { background: rgba(255,255,255,0.08); }
+  .linha-montada .num { color: #64748B; user-select: none; margin-right: 10px; }
+  .codigo-box.certo { outline: 3px solid var(--verde); }
+  .codigo-box.errado { outline: 3px solid var(--vermelho); }
+  .opcao.linha-ficha .opcao-text { white-space: pre; overflow-x: auto; }
+  .opcao.linha-ficha.usada { display: none; }
+
   .screen { display: none; }
   .screen.ativa { display: block; }
 </style>
@@ -356,7 +366,7 @@
   </div>
 
   <div class="info-box">
-    <div class="info-linha"><span class="ic">📝</span> 5 questões por tentativa</div>
+    <div class="info-linha"><span class="ic">📝</span> 8 questões por tentativa</div>
     <div class="info-linha"><span class="ic">🔄</span> Até 3 tentativas com questões diferentes</div>
     <div class="info-linha"><span class="ic">🏆</span> Sua maior nota será registrada</div>
     <div class="info-linha"><span class="ic">⏱</span> 60 minutos para as tentativas na escola</div>
@@ -435,6 +445,7 @@
 </div>
 
 <script src="questoes.js"></script>
+<script src="tipos-novos.js"></script>
 <script type="module" src="firebase-envio.js"></script>
 <script>
 // =====================================================
@@ -445,8 +456,8 @@ const estado = {
   matricula: '',
   tentativaAtual: 0,
   maxTentativas: 3,
-  questoesPorTentativa: 5,
-  distribuicao: { sequencial: 2, condicional: 2, laco: 1 },
+  questoesPorTentativa: 8,
+  distribuicao: { sequencial: 3, condicional: 3, laco: 2 },
   tentativas: [],          // [{acertos, nota, respostas:[]}]
   questoesAtuais: [],      // questões desta tentativa
   questaoIdx: 0,
@@ -530,7 +541,7 @@ function gerarQuestoesTentativa() {
   const lac  = sortearSemRepetir(QUESTOES.laco,        estado.questoesUsadas.laco,        estado.distribuicao.laco);
   return embaralhar([...seq, ...cond, ...lac]).map(q => {
     const params = q.parametros();
-    return { id: q.id, ...q.gerar(params) };
+    return { id: q.id, tipo: q.tipo, ...q.gerar(params) };
   });
 }
 
@@ -699,21 +710,27 @@ function renderQuestao() {
   const codigoFormatado = (q.codigo || '').replace(/___/g, '<span class="lacuna">___</span>');
   document.getElementById('codigo').innerHTML = codigoFormatado;
   document.getElementById('codigo').style.display = q.codigo ? 'block' : 'none';
+  document.getElementById('codigo').className = 'codigo-box';
 
-  // Alternativas embaralhadas mas mantendo índice original
-  const letras = ['A','B','C','D'];
-  const indicesEmbaralhados = embaralhar([0,1,2,3]);
   const opcoes = document.getElementById('opcoes');
   opcoes.innerHTML = '';
 
-  indicesEmbaralhados.forEach((idxOrig, pos) => {
-    const div = document.createElement('div');
-    div.className = 'opcao';
-    div.dataset.indiceOriginal = idxOrig;
-    div.innerHTML = `<div class="opcao-letra">${letras[pos]}</div><div class="opcao-text" style="font-size:14px;font-family:var(--mono)">${q.alternativas[idxOrig]}</div>`;
-    div.addEventListener('click', () => selecionarOpcao(div, idxOrig, q.correta));
-    opcoes.appendChild(div);
-  });
+  if (q.tipo === 'ordenar') {
+    renderOrdenar(q);
+  } else {
+    // Alternativas embaralhadas mas mantendo índice original
+    const letras = ['A','B','C','D'];
+    const indicesEmbaralhados = embaralhar([0,1,2,3]);
+
+    indicesEmbaralhados.forEach((idxOrig, pos) => {
+      const div = document.createElement('div');
+      div.className = 'opcao';
+      div.dataset.indiceOriginal = idxOrig;
+      div.innerHTML = `<div class="opcao-letra">${letras[pos]}</div><div class="opcao-text" style="font-size:14px;font-family:var(--mono);white-space:pre-line">${q.alternativas[idxOrig]}</div>`;
+      div.addEventListener('click', () => selecionarOpcao(div, idxOrig, q.correta));
+      opcoes.appendChild(div);
+    });
+  }
 
   // Gabarito
   const gabBox = document.getElementById('gabarito-box');
@@ -744,8 +761,104 @@ function selecionarOpcao(el, idxOrig, correta) {
   document.getElementById('btn-proximo').disabled = false;
 }
 
+// =====================================================
+// QUESTÃO DE ORDENAR AS LINHAS
+// O aluno toca nas linhas embaralhadas para montar o programa.
+// Tocar numa linha já montada devolve essa linha para baixo.
+// =====================================================
+function renderOrdenar(q) {
+  estado.ordemAtual = [];
+  const ordemCerta = q.linhas.map((_, i) => i);
+  let embaralhada = embaralhar(ordemCerta);
+  for (let t = 0; t < 10 && ordemAceita(q, embaralhada); t++) embaralhada = embaralhar(ordemCerta);
+
+  const opcoes = document.getElementById('opcoes');
+  embaralhada.forEach(i => {
+    const div = document.createElement('div');
+    div.className = 'opcao linha-ficha';
+    div.dataset.linha = i;
+    const txt = document.createElement('div');
+    txt.className = 'opcao-text';
+    txt.style.cssText = 'font-size:14px;font-family:var(--mono)';
+    txt.textContent = q.linhas[i];
+    div.appendChild(txt);
+    div.addEventListener('click', () => {
+      if (estado.respondida) return;
+      estado.ordemAtual.push(i);
+      atualizarMontagem(q);
+    });
+    opcoes.appendChild(div);
+  });
+  atualizarMontagem(q);
+}
+
+function atualizarMontagem(q) {
+  const box = document.getElementById('codigo');
+  box.style.display = 'block';
+  box.innerHTML = '';
+  if (estado.ordemAtual.length === 0) {
+    const vazio = document.createElement('div');
+    vazio.className = 'montagem-vazia';
+    vazio.textContent = 'O programa aparece aqui. Toque nas linhas abaixo, na ordem certa.';
+    box.appendChild(vazio);
+  }
+  estado.ordemAtual.forEach((i, pos) => {
+    const div = document.createElement('div');
+    div.className = 'linha-montada';
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = pos + 1;
+    div.appendChild(num);
+    div.appendChild(document.createTextNode(q.linhas[i]));
+    div.addEventListener('click', () => {
+      if (estado.respondida) return;
+      estado.ordemAtual.splice(pos, 1);
+      atualizarMontagem(q);
+    });
+    box.appendChild(div);
+  });
+  document.querySelectorAll('.linha-ficha').forEach(f => {
+    f.classList.toggle('usada', estado.ordemAtual.includes(parseInt(f.dataset.linha)));
+  });
+  document.getElementById('btn-proximo').disabled = estado.ordemAtual.length !== q.linhas.length;
+}
+
+// Compara o texto das linhas, para que linhas iguais possam trocar de lugar
+function ordemAceita(q, ordem) {
+  const texto = ordem.map(i => q.linhas[i]).join('\n');
+  const aceitas = [q.linhas.map((_, i) => i), ...(q.aceitas || [])];
+  return aceitas.some(a => a.map(i => q.linhas[i]).join('\n') === texto);
+}
+
+function confirmarOrdenar(q) {
+  if (estado.ordemAtual.length !== q.linhas.length) return;
+  estado.respondida = true;
+  const acertou = ordemAceita(q, estado.ordemAtual);
+  estado.respostasSelecionadas.push({ questaoId: q.id, ordem: [...estado.ordemAtual], acertou });
+  document.getElementById('codigo').classList.add(acertou ? 'certo' : 'errado');
+  const correto = q.linhas.map(l => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('\n');
+  mostrarGabarito(q, acertou, acertou ? q.gabarito
+    : `Ordem certa:<pre style="font-family:var(--mono);margin:6px 0">${correto}</pre>${q.gabarito}`);
+}
+
+function mostrarGabarito(q, acertou, html) {
+  const gabBox = document.getElementById('gabarito-box');
+  gabBox.style.display = 'block';
+  gabBox.className = 'gabarito-box ' + (acertou ? 'certo' : 'errado');
+  document.getElementById('gabarito-titulo').textContent = acertou ? '✓ Correto!' : '✗ Resposta errada';
+  document.getElementById('gabarito-texto').innerHTML = html;
+
+  const btn = document.getElementById('btn-proximo');
+  const ultima = estado.questaoIdx === estado.questoesPorTentativa - 1;
+  btn.textContent = ultima ? 'Ver resultado →' : 'Próxima questão →';
+  btn.disabled = false;
+  btn.onclick = ultima ? finalizarTentativa : avancarQuestao;
+}
+
 function confirmarResposta() {
   if (estado.respondida) return;
+  const qAtual = estado.questoesAtuais[estado.questaoIdx];
+  if (qAtual.tipo === 'ordenar') return confirmarOrdenar(qAtual);
   const selecionada = document.querySelector('.opcao.selecionada');
   if (!selecionada) return;
 

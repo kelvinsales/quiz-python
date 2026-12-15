@@ -9,18 +9,22 @@ const QUESTOES = {
       id: "seq01",
       tipo: "completar",
       parametros: () => {
-        const preco = [2.50, 3.00, 4.50, 5.00, 1.50][Math.floor(Math.random()*5)];
-        const qtd   = [3, 4, 5, 6, 8][Math.floor(Math.random()*5)];
-        return { preco, qtd, total: (preco * qtd).toFixed(2) };
+        const preco = [2.5, 3.0, 3.5][Math.floor(Math.random()*3)];
+        return { preco };
       },
       gerar: (p) => ({
-        enunciado: `Uma padaria vende pão a R$ ${p.preco.toFixed(2)} a unidade. O cliente informa quantos pães quer comprar e o programa mostra o valor total a pagar.`,
-        pergunta: "Complete o código para calcular o total corretamente:",
-        codigo: `preco = ${p.preco.toFixed(2)}\nquantidade = int(input("Quantidade de pães: "))\n\ntotal = preco * ___\n\nprint("Total: R$", total)`,
+        enunciado: `Uma padaria vende pão a R$ ${p.preco.toFixed(2)} a unidade. O cliente digita quantos pães quer comprar, e o programa usa esse número para calcular o total.`,
+        pergunta: "O que deve substituir ___ para o programa funcionar?",
+        codigo: `preco = ${p.preco.toFixed(2)}\nquantidade = ___(input("Quantidade de pães: "))\n\ntotal = preco * quantidade\nprint("Total: R$", total)`,
         lacuna: "___",
-        alternativas: ["preco", "quantidade", "total", "desconto"],
+        alternativas: [
+          "str",
+          "int",
+          "print",
+          "len"
+        ],
         correta: 1,
-        gabarito: `O enunciado diz que o total é o preço multiplicado pela quantidade. A resposta é <code>quantidade</code> — que é o valor digitado pelo cliente.`
+        gabarito: `O <code>input()</code> sempre devolve texto. Para fazer conta com o que o cliente digitou, é preciso converter para número com <code>int()</code>, já que a quantidade de pães é um número inteiro. Com <code>str()</code> o valor continuaria sendo texto.`
       })
     },
 
@@ -49,25 +53,24 @@ const QUESTOES = {
 
     {
       id: "seq03",
-      tipo: "completar",
+      tipo: "identificar",
       parametros: () => {
-        const vel = [60, 80, 90, 100, 120][Math.floor(Math.random()*5)];
+        const vel   = [60, 80, 90, 100][Math.floor(Math.random()*4)];
         const tempo = [2, 3, 4, 5][Math.floor(Math.random()*4)];
         return { vel, tempo, dist: vel * tempo };
       },
       gerar: (p) => ({
-        enunciado: `Um motorista viajou a ${p.vel} km/h durante ${p.tempo} horas. O programa deve calcular a distância total percorrida.`,
-        pergunta: "O que deve substituir ___ para o programa funcionar?",
-        codigo: `velocidade = ${p.vel}\ntempo = ${p.tempo}\n\ndistancia = ___\n\nprint("Distância percorrida:", distancia, "km")`,
-        lacuna: "___",
+        enunciado: `Um motorista viajou a ${p.vel} km/h durante ${p.tempo} horas. O programa calcula a distância percorrida e mostra o resultado numa frase.`,
+        pergunta: "O que aparece na tela?",
+        codigo: `velocidade = ${p.vel}\ntempo = ${p.tempo}\n\ndistancia = velocidade * tempo\n\nprint("Distância percorrida: {distancia} km")`,
         alternativas: [
-          "velocidade + tempo",
-          "velocidade / tempo",
-          "velocidade - tempo",
-          "velocidade * tempo"
+          `Distância percorrida: ${p.dist} km`,
+          "Distância percorrida: {distancia} km",
+          "Distância percorrida: distancia km",
+          "O programa acusa erro"
         ],
-        correta: 3,
-        gabarito: `O enunciado diz que distância = velocidade × tempo. O processamento correto é <code>velocidade * tempo</code>.`
+        correta: 1,
+        gabarito: `Falta o <code>f</code> antes das aspas. Sem ele, o texto é comum, e o Python mostra as chaves e o nome da variável do jeito que estão escritos. Para que <code>{distancia}</code> seja trocado pelo valor, o certo é <code>print(f"Distância percorrida: {distancia} km")</code>.`
       })
     },
 
@@ -97,23 +100,19 @@ const QUESTOES = {
     {
       id: "seq05",
       tipo: "erro",
-      parametros: () => {
-        const base = [4, 5, 6, 8][Math.floor(Math.random()*4)];
-        const alt  = [3, 4, 5, 6][Math.floor(Math.random()*4)];
-        return { base, alt, area: (base*alt/2).toFixed(1) };
-      },
+      parametros: () => ({}),
       gerar: (p) => ({
         enunciado: `Um programa deve calcular a área de um triângulo. O usuário digita a base e a altura, e o programa mostra a área.`,
-        pergunta: "O código abaixo está errado. Qual é o problema?",
-        codigo: `base = float(input("Base: "))\naltura = float(input("Altura: "))\n\narea = base * altura\nprint("Área:", area)`,
+        pergunta: "O código abaixo tem um erro. Qual é o problema?",
+        codigo: `base = float(input("Base: "))\naltura = float(input("Altura: "))\n\narea = base * altura / 2\nprint("Área:", Area)`,
         alternativas: [
+          "Falta dividir por 2 na fórmula da área",
+          "O print usa Area, mas a variável criada se chama area",
           "float() não funciona com input()",
-          "O print está escrevendo o nome errado da variável",
-          "Falta dividir por 2 na fórmula da área do triângulo",
-          "A variável altura não pode ter esse nome"
+          "O print não pode mostrar texto e variável juntos"
         ],
-        correta: 2,
-        gabarito: `A fórmula da área do triângulo é base × altura ÷ 2. O código calcula apenas base × altura — falta o <code>/ 2</code> no processamento.`
+        correta: 1,
+        gabarito: `O Python diferencia letras maiúsculas de minúsculas. A variável criada foi <code>area</code>, mas o <code>print</code> usa <code>Area</code>, que não existe, e o programa para com erro. O nome precisa ser escrito sempre do mesmo jeito.`
       })
     },
 
@@ -142,25 +141,23 @@ const QUESTOES = {
 
     {
       id: "seq07",
-      tipo: "completar",
+      tipo: "erro",
       parametros: () => {
-        const temp = [36, 37, 38, 39, 40][Math.floor(Math.random()*5)];
-        const conv = ((temp - 32) * 5 / 9).toFixed(1);
-        return { temp, conv };
+        const f = [50, 68, 77, 86, 104][Math.floor(Math.random()*5)];
+        return { f, certo: (f - 32) * 5 / 9 };
       },
       gerar: (p) => ({
-        enunciado: `Um programa deve converter uma temperatura digitada em Fahrenheit para Celsius. A fórmula é: Celsius = (Fahrenheit - 32) × 5 / 9.`,
-        pergunta: "Complete o cálculo da conversão:",
-        codigo: `fahrenheit = float(input("Temperatura em Fahrenheit: "))\n\ncelsius = ___\n\nprint("Temperatura em Celsius:", celsius)`,
-        lacuna: "___",
+        enunciado: `Um programa deve converter uma temperatura de Fahrenheit para Celsius. A fórmula é: Celsius = (Fahrenheit - 32) × 5 / 9. Ao testar com ${p.f} °F, o resultado deveria ser ${p.certo} °C, mas o programa mostra outro valor.`,
+        pergunta: "Por que o resultado sai errado?",
+        codigo: `fahrenheit = float(input("Temperatura em Fahrenheit: "))\n\ncelsius = fahrenheit - 32 * 5 / 9\n\nprint("Temperatura em Celsius:", celsius)`,
         alternativas: [
-          "fahrenheit * 5 / 9",
-          "(fahrenheit - 32) * 5 / 9",
-          "(fahrenheit + 32) / 5 * 9",
-          "fahrenheit - 32 * 5 / 9"
+          "float() não deveria ser usado para temperaturas",
+          "Sem parênteses, o Python faz 32 * 5 / 9 antes da subtração",
+          "O Python faz as contas sempre da direita para a esquerda",
+          "A divisão / só funciona com números inteiros"
         ],
         correta: 1,
-        gabarito: `A fórmula do enunciado é (Fahrenheit - 32) × 5 / 9. Os parênteses são obrigatórios — sem eles, a subtração acontece depois da multiplicação.`
+        gabarito: `Assim como na matemática, o Python faz multiplicação e divisão antes de soma e subtração. Sem parênteses, ele calcula <code>32 * 5 / 9</code> primeiro e só depois subtrai de <code>fahrenheit</code>. Para subtrair primeiro, é preciso escrever <code>(fahrenheit - 32) * 5 / 9</code>.`
       })
     },
 
@@ -239,7 +236,7 @@ const QUESTOES = {
         return { ref };
       },
       gerar: (p) => ({
-        enunciado: `Um termômetro digital deve informar se a temperatura está abaixo de ${p.ref}°C (frio), igual a ${p.ref}°C (neutro) ou acima de ${p.ref}°C (quente).`,
+        enunciado: `Um termômetro digital lê a temperatura, compara com ${p.ref}°C e mostra "Frio" se ela estiver abaixo, "Neutro" se for igual ou "Quente" se estiver acima.`,
         pergunta: "Complete o trecho que falta no código:",
         codigo: `temp = float(input("Temperatura: "))\n\nif temp < ${p.ref}:\n    print("Frio")\n___ temp == ${p.ref}:\n    print("Neutro")\nelse:\n    print("Quente")`,
         lacuna: "___",
@@ -258,9 +255,9 @@ const QUESTOES = {
         return { taxa, pct: (taxa*100).toFixed(0), lim };
       },
       gerar: (p) => ({
-        enunciado: `Um banco cobra taxa de ${p.pct}% sobre saques acima de R$ ${p.lim}. O programa lê o valor do saque e informa se há cobrança de taxa.`,
+        enunciado: `Um banco cobra taxa de ${p.pct}% sobre saques acima de R$ ${p.lim}. O programa lê o valor do saque, decide se há taxa e calcula o valor dela, e por fim mostra a taxa na tela.`,
         pergunta: "Onde a condicional atua nesse problema?",
-        codigo: `saque = float(input("Valor do saque: "))\n\nif saque > ${p.lim}:\n    taxa = saque * ${p.taxa}\n    print("Taxa cobrada: R$", taxa)\nelse:\n    print("Sem taxa")`,
+        codigo: `saque = float(input("Valor do saque: "))\n\nif saque > ${p.lim}:\n    taxa = saque * ${p.taxa}\nelse:\n    taxa = 0\n\nprint(f"Taxa cobrada: R$ {taxa}")`,
         alternativas: [
           "Na entrada — decide o que o usuário digita",
           "Na saída — decide o que será impresso na tela",
@@ -268,7 +265,7 @@ const QUESTOES = {
           "Em todos os lugares ao mesmo tempo"
         ],
         correta: 2,
-        gabarito: `A condicional age no processamento: o cálculo da taxa só acontece se o saque for maior que R$ ${p.lim}. A entrada e a saída existem independente da condição.`
+        gabarito: `A condicional fica no processamento: é ela que decide se a taxa é calculada ou fica em zero. A entrada (o <code>input</code>) e a saída (o <code>print</code>) acontecem sempre, fora do <code>if</code>.`
       })
     },
 
@@ -308,8 +305,8 @@ const QUESTOES = {
       },
       gerar: (p) => ({
         enunciado: `Um professor quer um programa que leia as notas de ${p.n} alunos uma a uma e mostre cada nota na tela.`,
-        pergunta: "Complete o código para que o laço repita ${p.n} vezes:",
-        codigo: `for i in range(___):\n    nota = float(input("Nota do aluno " + str(i+1) + ": "))\n    print("Nota:", nota)`,
+        pergunta: `Complete o código para que o laço repita ${p.n} vezes:`,
+        codigo: `for i in range(___):\n    nota = float(input(f"Nota do aluno {i+1}: "))\n    print("Nota:", nota)`,
         lacuna: "___",
         alternativas: [`${p.n - 1}`, `${p.n}`, `${p.n + 1}`, "i"],
         correta: 1,
@@ -349,7 +346,7 @@ const QUESTOES = {
       gerar: (p) => ({
         enunciado: `Um programa deve ler ${p.n} produtos e mostrar o preço de cada um dentro do laço.`,
         pergunta: "O código abaixo tem um erro. Qual é o problema?",
-        codigo: `for i in range(${p.n}):\n    preco = float(input("Preço do produto " + str(i+1) + ": "))\n\nprint("Preço:", preco)`,
+        codigo: `for i in range(${p.n}):\n    preco = float(input(f"Preço do produto {i+1}: "))\n\nprint("Preço:", preco)`,
         alternativas: [
           `range(${p.n}) não funciona com float`,
           "O print está fora do laço — só mostra o último preço",
@@ -418,25 +415,24 @@ QUESTOES.sequencial.push(
 
     {
       id: "seq08",
-      tipo: "completar",
+      tipo: "identificar",
       parametros: () => {
-        const desc = [5, 10, 15, 20][Math.floor(Math.random()*4)];
-        const preco = [50, 100, 200, 150][Math.floor(Math.random()*4)];
-        return { desc, preco, resultado: (preco * desc / 100).toFixed(2) };
+        const pares = [[2, 3], [4, 5], [1, 2], [3, 6], [5, 2]];
+        const [a, b] = pares[Math.floor(Math.random()*pares.length)];
+        return { a, b };
       },
       gerar: (p) => ({
-        enunciado: `Uma loja quer calcular o valor do desconto de ${p.desc}% sobre o preço de um produto digitado pelo cliente.`,
-        pergunta: "Complete o cálculo do desconto:",
-        codigo: `preco = float(input("Preço do produto: "))\n\ndesconto = preco * ___\n\nprint("Desconto: R$", desconto)`,
-        lacuna: "___",
+        enunciado: `Uma loja quer somar a quantidade de itens de dois pedidos. O programa lê as duas quantidades e mostra o total.`,
+        pergunta: `Se o usuário digitar ${p.a} e depois ${p.b}, o que aparece na tela?`,
+        codigo: `pedido1 = input("Itens do pedido 1: ")\npedido2 = input("Itens do pedido 2: ")\n\ntotal = pedido1 + pedido2\nprint("Total de itens:", total)`,
         alternativas: [
-          `${p.desc}`,
-          `${p.desc / 100}`,
-          `${p.desc} / preco`,
-          `preco / ${p.desc}`
+          `Total de itens: ${p.a + p.b}`,
+          `Total de itens: ${p.a}${p.b}`,
+          `Total de itens: ${p.a} + ${p.b}`,
+          "O programa acusa erro"
         ],
         correta: 1,
-        gabarito: `Para calcular ${p.desc}% do preço, multiplicamos por <code>${p.desc / 100}</code> (que é ${p.desc} ÷ 100). Multiplicar por ${p.desc} daria um valor ${p.desc}x maior que o preço.`
+        gabarito: `O <code>input()</code> devolve texto. Com texto, o <code>+</code> não soma: ele junta um texto ao outro. Por isso <code>"${p.a}" + "${p.b}"</code> vira <code>${p.a}${p.b}</code>. Para somar de verdade, os valores precisam ser convertidos com <code>int(input(...))</code>.`
       })
     },
 
@@ -490,23 +486,22 @@ QUESTOES.sequencial.push(
       id: "seq11",
       tipo: "completar",
       parametros: () => {
-        const horas = [8, 6, 7, 9][Math.floor(Math.random()*4)];
-        const valor = [15, 20, 25, 18][Math.floor(Math.random()*4)];
-        return { horas, valor, total: horas * valor };
+        const valor = [20, 25, 30, 40][Math.floor(Math.random()*4)];
+        return { valor };
       },
       gerar: (p) => ({
-        enunciado: `Um freelancer cobra R$ ${p.valor} por hora de trabalho. O programa lê quantas horas ele trabalhou e calcula o valor a receber.`,
-        pergunta: "Complete o código:",
-        codigo: `valor_hora = ${p.valor}\nhoras = int(input("Horas trabalhadas: "))\n\ntotal = ___\n\nprint("Total a receber: R$", total)`,
+        enunciado: `Um freelancer cobra R$ ${p.valor} por hora de trabalho. O programa lê quantas horas ele trabalhou, calcula o valor a receber e mostra esse valor na tela.`,
+        pergunta: "O que deve substituir ___ para aparecer o valor a receber?",
+        codigo: `valor_hora = ${p.valor}\nhoras = int(input("Horas trabalhadas: "))\n\ntotal = valor_hora * horas\n\nprint(f"Total a receber: R$ {___}")`,
         lacuna: "___",
         alternativas: [
-          "valor_hora + horas",
-          "horas / valor_hora",
-          "valor_hora * horas",
-          "total * horas"
+          "valor_hora",
+          "total",
+          "horas",
+          "valor"
         ],
-        correta: 2,
-        gabarito: `O enunciado diz que o freelancer ganha R$ ${p.valor} por hora. O total é a quantidade de horas multiplicada pelo valor da hora: <code>valor_hora * horas</code>.`
+        correta: 1,
+        gabarito: `Na f-string, dentro das chaves vai o nome da variável cujo valor deve aparecer. O resultado da conta ficou guardado em <code>total</code>. <code>valor_hora</code> e <code>horas</code> são só os dados usados na conta, e <code>valor</code> nem existe no programa.`
       })
     }
 
@@ -522,7 +517,7 @@ QUESTOES.condicional.push(
         return { min };
       },
       gerar: (p) => ({
-        enunciado: `Um sistema de escola verifica se um aluno está aprovado. Para isso, a média precisa ser maior ou igual a ${p.min} E o aluno não pode ter mais de 25% de faltas.`,
+        enunciado: `Um sistema de escola lê a média e o percentual de faltas de um aluno, verifica se ele está aprovado e mostra "Aprovado" ou "Reprovado". Para ser aprovado, a média precisa ser maior ou igual a ${p.min} E o aluno não pode ter mais de 25% de faltas.`,
         pergunta: "Complete a condição corretamente:",
         codigo: `media = float(input("Média: "))\nfaltas = float(input("% de faltas: "))\n\nif media >= ${p.min} ___ faltas <= 25:\n    print("Aprovado")\nelse:\n    print("Reprovado")`,
         lacuna: "___",
@@ -540,17 +535,17 @@ QUESTOES.condicional.push(
         return { turno };
       },
       gerar: (p) => ({
-        enunciado: `Um programa lê a hora atual e exibe uma saudação: "Bom dia" para horários entre 6 e 12, "Boa tarde" entre 12 e 18, e "Boa noite" para os demais.`,
+        enunciado: `Um programa lê a hora atual, escolhe uma saudação e mostra essa saudação na tela: "Bom dia" de 6 até antes de 12, "Boa tarde" de 12 até antes de 18, e "Boa noite" nos demais horários.`,
         pergunta: "Onde a condicional atua nesse problema?",
-        codigo: `hora = int(input("Hora atual: "))\n\nif hora >= 6 and hora < 12:\n    print("Bom dia!")\nelif hora >= 12 and hora < 18:\n    print("Boa tarde!")\nelse:\n    print("Boa noite!")`,
+        codigo: `hora = int(input("Hora atual: "))\n\nif hora >= 6 and hora < 12:\n    saudacao = "Bom dia!"\nelif hora >= 12 and hora < 18:\n    saudacao = "Boa tarde!"\nelse:\n    saudacao = "Boa noite!"\n\nprint(saudacao)`,
         alternativas: [
           "Na entrada — decide o que o usuário digita",
-          "No processamento — calcula a hora correta",
-          "Na saída — decide qual mensagem será exibida com base na hora",
+          "No processamento — escolhe qual saudação fica guardada na variável",
+          "Na saída — o print escolhe sozinho qual mensagem mostrar",
           "Em nenhum lugar — o programa não tem condicional"
         ],
-        correta: 2,
-        gabarito: `A condicional atua na saída: dependendo da hora digitada, o programa decide qual mensagem mostrar. Não há cálculo — a hora é lida diretamente e comparada.`
+        correta: 1,
+        gabarito: `O <code>if</code>/<code>elif</code>/<code>else</code> fica no processamento: ele escolhe qual texto vai para a variável <code>saudacao</code>. A saída é uma só, o <code>print</code> no final, que mostra o que foi escolhido.`
       })
     },
 
@@ -562,7 +557,7 @@ QUESTOES.condicional.push(
         return { val };
       },
       gerar: (p) => ({
-        enunciado: `Um caixa eletrônico verifica se o saldo é suficiente para um saque. O usuário digita o saldo e o valor do saque.`,
+        enunciado: `Um caixa eletrônico lê o saldo e o valor do saque, verifica se o saldo é suficiente e mostra "Saque realizado!" ou "Saldo insuficiente".`,
         pergunta: "O código tem um erro lógico. Qual é o problema?",
         codigo: `saldo = float(input("Saldo: "))\nsaque = float(input("Valor do saque: "))\n\nif saque > saldo:\n    print("Saque realizado!")\nelse:\n    print("Saldo insuficiente")`,
         alternativas: [
@@ -584,13 +579,352 @@ QUESTOES.condicional.push(
         return { ano };
       },
       gerar: (p) => ({
-        enunciado: `Um programa verifica se um ano é bissexto. Um ano é bissexto se for divisível por 4. O operador de resto em Python é %.`,
+        enunciado: `Um programa lê um ano, verifica se ele é bissexto e mostra o resultado. Um ano é bissexto se for divisível por 4. O operador de resto em Python é %.`,
         pergunta: "Complete a condição:",
         codigo: `ano = int(input("Digite o ano: "))\n\nif ano ___ 4 == 0:\n    print("Ano bissexto")\nelse:\n    print("Não é bissexto")`,
         lacuna: "___",
         alternativas: ["/", "//", "%", "*"],
         correta: 2,
         gabarito: `O operador <code>%</code> retorna o resto da divisão. Se <code>ano % 4 == 0</code>, o resto é zero — ou seja, o ano é divisível por 4 e portanto bissexto.`
+      })
+    }
+
+);
+
+// =====================================================
+// NOVAS QUESTÕES (dez/2026): seq12–seq15, cond11–cond15, laco06–laco10
+// Base passa a ter 15 de sequencial, 15 de condicional e 10 de laço.
+// =====================================================
+
+QUESTOES.sequencial.push(
+
+    {
+      id: "seq12",
+      tipo: "completar",
+      parametros: () => {
+        const canais = [2, 4, 5, 7, 9, 11, 12, 13];
+        const i = Math.floor(Math.random()*canais.length);
+        let j = Math.floor(Math.random()*(canais.length - 1));
+        if (j >= i) j++;
+        return { atual: canais[i], anterior: canais[j] };
+      },
+      gerar: (p) => ({
+        enunciado: `Uma TV guarda o canal atual e o canal anterior. Quando o usuário aperta o botão "Voltar", os dois valores devem ser trocados: o canal anterior passa a ser o atual, e o atual passa a ser o anterior.`,
+        pergunta: "Complete a linha que falta para fazer a troca:",
+        codigo: `atual = ${p.atual}\nanterior = ${p.anterior}\n\naux = atual\natual = ___\nanterior = aux\n\nprint("Atual:", atual, "Anterior:", anterior)`,
+        lacuna: "___",
+        alternativas: [
+          "aux",
+          "anterior",
+          "atual",
+          "aux + anterior"
+        ],
+        correta: 1,
+        gabarito: `A variável <code>aux</code> guarda o canal atual antes que ele seja perdido. Depois, <code>atual</code> recebe o valor de <code>anterior</code>, e por fim <code>anterior</code> recebe o que estava guardado em <code>aux</code>. Sem a variável auxiliar, o primeiro valor seria apagado na primeira atribuição.`
+      })
+    },
+
+    {
+      id: "seq13",
+      tipo: "erro",
+      parametros: () => {
+        const preco = [2.5, 3.0, 4.0][Math.floor(Math.random()*3)];
+        return { preco };
+      },
+      gerar: (p) => ({
+        enunciado: `Uma operadora cobra R$ ${p.preco.toFixed(2)} por GB de dados móveis. O programa lê quantos GB o cliente consumiu e mostra o valor da conta.`,
+        pergunta: "O código abaixo tem um erro. Qual é o problema?",
+        codigo: `preco_gb = ${p.preco}\nconsumo = float(input("GB consumidos: "))\n\nprint("Valor da conta: R$", conta)\nconta = consumo * preco_gb`,
+        alternativas: [
+          "float() não pode ser usado junto com input()",
+          "O print usa a variável conta antes de ela ser calculada",
+          "A conta deveria ser uma soma, e não uma multiplicação",
+          "preco_gb também deveria ser lido com input()"
+        ],
+        correta: 1,
+        gabarito: `Em um programa sequencial, as linhas são executadas de cima para baixo. O <code>print</code> tenta mostrar <code>conta</code> antes da linha que a calcula, e o Python acusa erro porque a variável ainda não existe. O cálculo deve vir antes do <code>print</code>.`
+      })
+    },
+
+    {
+      id: "seq14",
+      tipo: "identificar",
+      parametros: () => {
+        const conta = ["internet", "energia", "água"][Math.floor(Math.random()*3)];
+        return { conta };
+      },
+      gerar: (p) => ({
+        enunciado: `Os moradores de uma casa querem dividir igualmente a conta de ${p.conta}. O programa lê o valor da conta e o número de moradores e calcula quanto cada um paga.`,
+        pergunta: "Qual é a saída desse programa?",
+        codigo: `conta = float(input("Valor da conta: "))\nmoradores = int(input("Número de moradores: "))\n\nvalor_pessoa = conta / moradores\n\nprint("Cada morador paga: R$", valor_pessoa)`,
+        alternativas: [
+          "O valor da conta e o número de moradores",
+          "O valor que cada morador paga",
+          "Apenas o número de moradores",
+          "O valor total da conta"
+        ],
+        correta: 1,
+        gabarito: `O valor da conta e o número de moradores são <em>entradas</em>, lidas com <code>input()</code>. A divisão é o processamento. A saída é o que o <code>print</code> mostra: o valor que cada morador paga.`
+      })
+    },
+
+    {
+      id: "seq15",
+      tipo: "identificar",
+      parametros: () => {
+        const vols = [10, 15, 20, 25, 30, 40];
+        const i = Math.floor(Math.random()*vols.length);
+        let j = Math.floor(Math.random()*(vols.length - 1));
+        if (j >= i) j++;
+        return { antigo: vols[i], novo: vols[j] };
+      },
+      gerar: (p) => ({
+        enunciado: `Antes de mudar o volume de uma caixa de som, o programa guarda o volume antigo numa variável de backup.`,
+        pergunta: "O que aparece na tela?",
+        codigo: `volume = ${p.antigo}\nbackup = volume\nvolume = ${p.novo}\n\nprint("Backup:", backup)`,
+        alternativas: [
+          `Backup: ${p.novo}`,
+          `Backup: ${p.antigo}`,
+          "Backup: volume",
+          `Backup: ${p.antigo + p.novo}`
+        ],
+        correta: 1,
+        gabarito: `A linha <code>backup = volume</code> copia o valor que <code>volume</code> tem naquele momento, ${p.antigo}. Quando <code>volume</code> muda depois, <code>backup</code> continua com ${p.antigo}, porque as linhas são executadas uma de cada vez, de cima para baixo.`
+      })
+    }
+
+);
+
+QUESTOES.condicional.push(
+
+    {
+      id: "cond11",
+      tipo: "completar",
+      parametros: () => {
+        const limite = [15, 20, 30][Math.floor(Math.random()*3)];
+        return { limite };
+      },
+      gerar: (p) => ({
+        enunciado: `Um celular lê o nível da bateria, compara com ${p.limite}% e mostra uma mensagem: se a bateria estiver abaixo de ${p.limite}%, pede para ativar o modo economia; nos outros casos, mostra "Bateria OK".`,
+        pergunta: "Complete a condição corretamente:",
+        codigo: `bateria = int(input("Nível da bateria (%): "))\n\nif bateria ___ ${p.limite}:\n    print("Bateria fraca! Ative o modo economia.")\nelse:\n    print("Bateria OK")`,
+        lacuna: "___",
+        alternativas: [">", "<", "==", ">="],
+        correta: 1,
+        gabarito: `O enunciado diz "abaixo de ${p.limite}%", então o operador é <code>&lt;</code>. Com <code>&gt;</code>, o aviso apareceria justamente quando a bateria está cheia.`
+      })
+    },
+
+    {
+      id: "cond12",
+      tipo: "erro",
+      parametros: () => {
+        const pin = [1234, 4321, 2580][Math.floor(Math.random()*3)];
+        return { pin };
+      },
+      gerar: (p) => ({
+        enunciado: `Um celular lê o PIN digitado, compara com o PIN correto, ${p.pin}, e mostra "Celular desbloqueado" se for igual ou "PIN incorreto" se for diferente.`,
+        pergunta: "O código abaixo tem um erro. Qual é o problema?",
+        codigo: `pin = int(input("Digite o PIN: "))\n\nif pin = ${p.pin}:\n    print("Celular desbloqueado")\nelse:\n    print("PIN incorreto")`,
+        alternativas: [
+          "O PIN deveria ser lido sem int()",
+          "Na comparação deve-se usar == e não =",
+          "Falta um elif entre o if e o else",
+          "O else deveria vir antes do if"
+        ],
+        correta: 1,
+        gabarito: `Um <code>=</code> serve para guardar um valor numa variável. Para comparar, usamos <code>==</code>. Com <code>if pin = ${p.pin}:</code> o Python acusa erro de sintaxe. O certo é <code>if pin == ${p.pin}:</code>.`
+      })
+    },
+
+    {
+      id: "cond13",
+      tipo: "identificar",
+      parametros: () => {
+        const franquia = [10, 20, 30][Math.floor(Math.random()*3)];
+        const preco    = [5, 10][Math.floor(Math.random()*2)];
+        return { franquia, preco };
+      },
+      gerar: (p) => ({
+        enunciado: `Uma operadora cobra R$ ${p.preco} por GB usado além da franquia de ${p.franquia} GB. O programa lê quantos GB o cliente usou, verifica se ele passou da franquia e mostra a cobrança extra ou "Dentro da franquia".`,
+        pergunta: `Se o cliente digitar exatamente ${p.franquia}, o que o programa mostra?`,
+        codigo: `franquia = ${p.franquia}\nusado = int(input("GB usados no mês: "))\n\nif usado > franquia:\n    extra = (usado - franquia) * ${p.preco}\n    print("Cobrança extra: R$", extra)\nelse:\n    print("Dentro da franquia")`,
+        alternativas: [
+          "Dentro da franquia",
+          "Cobrança extra: R$ 0",
+          "As duas mensagens",
+          "Nenhuma mensagem"
+        ],
+        correta: 0,
+        gabarito: `Com ${p.franquia} GB, a condição <code>usado &gt; franquia</code> fica <code>${p.franquia} &gt; ${p.franquia}</code>, que é falsa, porque um número não é maior que ele mesmo. Por isso o programa pula o bloco do <code>if</code> e executa só o <code>else</code>. Em um <code>if</code>/<code>else</code>, sempre um dos dois blocos é executado, nunca os dois.`
+      })
+    },
+
+    {
+      id: "cond14",
+      tipo: "completar",
+      parametros: () => {
+        const lim = [50, 100][Math.floor(Math.random()*2)];
+        return { lim };
+      },
+      gerar: (p) => ({
+        enunciado: `Um programa lê a velocidade da internet, classifica essa velocidade e mostra o resultado: menos de 10 Mbps é "lenta", de 10 até menos de ${p.lim} Mbps é "média", e ${p.lim} Mbps ou mais é "rápida".`,
+        pergunta: "Complete a condição do elif:",
+        codigo: `velocidade = float(input("Velocidade (Mbps): "))\n\nif velocidade < 10:\n    print("Internet lenta")\nelif ___:\n    print("Internet média")\nelse:\n    print("Internet rápida")`,
+        lacuna: "___",
+        alternativas: [
+          `velocidade < ${p.lim}`,
+          `velocidade > ${p.lim}`,
+          `velocidade == ${p.lim}`,
+          "velocidade < 10"
+        ],
+        correta: 0,
+        gabarito: `O <code>elif</code> só é testado quando o <code>if</code> foi falso, ou seja, quando a velocidade já é 10 ou mais. Basta então verificar se ela é menor que ${p.lim}: <code>velocidade < ${p.lim}</code>. O que sobra cai no <code>else</code>.`
+      })
+    },
+
+    {
+      id: "cond15",
+      tipo: "erro",
+      parametros: () => {
+        const min = [6, 7][Math.floor(Math.random()*2)];
+        return { min };
+      },
+      gerar: (p) => ({
+        enunciado: `Um programa lê a nota de um aluno, verifica se ele foi aprovado e mostra o resultado: com nota ${p.min} ou mais, mostra "Aprovado" e "Parabéns!"; caso contrário, mostra apenas "Reprovado".`,
+        pergunta: "O código abaixo tem um erro. Qual é o problema?",
+        codigo: `nota = float(input("Nota: "))\n\nif nota >= ${p.min}:\n    print("Aprovado")\nelse:\n    print("Reprovado")\nprint("Parabéns!")`,
+        alternativas: [
+          "O else deveria ser um elif",
+          "O print(\"Parabéns!\") está fora do if e aparece para todos os alunos",
+          "A nota deveria ser lida com int()",
+          "O operador >= deveria ser >"
+        ],
+        correta: 1,
+        gabarito: `Em Python, o que fica dentro do <code>if</code> é definido pela indentação. O <code>print("Parabéns!")</code> está sem recuo, fora do <code>if</code> e do <code>else</code>, então aparece sempre, até para quem foi reprovado. Ele deveria estar indentado logo abaixo de <code>print("Aprovado")</code>.`
+      })
+    }
+
+);
+
+QUESTOES.laco.push(
+
+    {
+      id: "laco06",
+      tipo: "identificar",
+      parametros: () => {
+        const n = [3, 4, 5, 6][Math.floor(Math.random()*4)];
+        return { n };
+      },
+      gerar: (p) => ({
+        enunciado: `Um técnico usa um programa que mostra uma mensagem de teste de conexão várias vezes.`,
+        pergunta: "Quantas vezes a mensagem aparece na tela?",
+        codigo: `for i in range(${p.n}):\n    print("Testando conexão...")`,
+        alternativas: [
+          `${p.n - 1} vezes`,
+          `${p.n} vezes`,
+          `${p.n + 1} vezes`,
+          "1 vez"
+        ],
+        correta: 1,
+        gabarito: `<code>range(${p.n})</code> gera ${p.n} valores (de 0 a ${p.n - 1}). O <code>print</code> está dentro do laço, então a mensagem aparece ${p.n} vezes.`
+      })
+    },
+
+    {
+      id: "laco07",
+      tipo: "completar",
+      parametros: () => {
+        const n = [4, 5, 6][Math.floor(Math.random()*3)];
+        return { n };
+      },
+      gerar: (p) => ({
+        enunciado: `Um programa lê as notas de ${p.n} alunos e conta quantos tiveram nota 7 ou mais.`,
+        pergunta: "Complete a linha que faz a contagem:",
+        codigo: `aprovados = 0\n\nfor i in range(${p.n}):\n    nota = float(input("Nota: "))\n    if nota >= 7:\n        aprovados = ___\n\nprint("Aprovados:", aprovados)`,
+        lacuna: "___",
+        alternativas: [
+          "1",
+          "aprovados + 1",
+          "aprovados + nota",
+          "nota"
+        ],
+        correta: 1,
+        gabarito: `Para contar, somamos 1 ao valor anterior a cada aluno aprovado: <code>aprovados = aprovados + 1</code>. Com <code>aprovados = 1</code>, o contador nunca passaria de 1. Com <code>aprovados + nota</code>, o programa somaria as notas em vez de contar alunos.`
+      })
+    },
+
+    {
+      id: "laco08",
+      tipo: "identificar",
+      parametros: () => {
+        const n = [3, 4][Math.floor(Math.random()*2)];
+        const parciais = [];
+        let s = 0;
+        for (let k = 1; k <= n; k++) { s += k; parciais.push(s); }
+        return { n, parciais };
+      },
+      gerar: (p) => {
+        const lista = (v) => v.slice(0, -1).join(", ") + " e " + v[v.length - 1];
+        const nums = Array.from({length: p.n}, (_, k) => k + 1);
+        return {
+          enunciado: `Um aluno escreveu o programa abaixo e quer saber o que aparece na tela antes de executá-lo.`,
+          pergunta: "Quais valores aparecem na tela, um por linha?",
+          codigo: `soma = 0\n\nfor i in range(1, ${p.n + 1}):\n    soma = soma + i\n    print(soma)`,
+          alternativas: [
+            lista(p.parciais),
+            `Apenas ${p.parciais[p.n - 1]}`,
+            lista(nums),
+            lista([0].concat(p.parciais.slice(0, -1)))
+          ],
+          correta: 0,
+          gabarito: `O <code>print</code> está dentro do laço, então mostra a soma a cada repetição. Seguindo o laço: ${p.parciais.map((v, k) => `com i = ${k + 1}, soma = ${v}`).join("; ")}. Por isso aparecem ${lista(p.parciais)}. A soma é atualizada antes do <code>print</code>, por isso o 0 não aparece.`
+        };
+      }
+    },
+
+    {
+      id: "laco09",
+      tipo: "erro",
+      parametros: () => {
+        const n = [3, 5, 7][Math.floor(Math.random()*3)];
+        return { n };
+      },
+      gerar: (p) => ({
+        enunciado: `Um programa deve somar o consumo de dados (em GB) de ${p.n} dias e mostrar o total ao final.`,
+        pergunta: "O código abaixo tem um erro. Qual é o problema?",
+        codigo: `for i in range(${p.n}):\n    total = 0\n    consumo = float(input(f"Consumo do dia {i+1}: "))\n    total = total + consumo\n\nprint("Consumo total:", total, "GB")`,
+        alternativas: [
+          "total = 0 está dentro do laço e zera a soma a cada repetição",
+          `range(${p.n}) deveria ser range(${p.n + 1})`,
+          "O print deveria estar dentro do laço",
+          "float() não pode ser usado dentro do for"
+        ],
+        correta: 0,
+        gabarito: `O acumulador deve começar em zero <em>uma vez só</em>, antes do laço. Como <code>total = 0</code> está dentro do <code>for</code>, a soma é zerada a cada dia, e no final aparece apenas o consumo do último dia.`
+      })
+    },
+
+    {
+      id: "laco10",
+      tipo: "completar",
+      parametros: () => {
+        const n = [5, 8, 10][Math.floor(Math.random()*3)];
+        return { n };
+      },
+      gerar: (p) => ({
+        enunciado: `Uma TV deve mostrar a lista dos canais de 1 até ${p.n}, um por linha.`,
+        pergunta: "O que deve substituir ___ para mostrar exatamente os canais de 1 até " + p.n + "?",
+        codigo: `for canal in range(1, ___):\n    print("Canal", canal)`,
+        lacuna: "___",
+        alternativas: [
+          `${p.n - 1}`,
+          `${p.n}`,
+          `${p.n + 1}`,
+          "canal"
+        ],
+        correta: 2,
+        gabarito: `O <code>range</code> para <em>antes</em> do segundo número. Para chegar até ${p.n}, é preciso escrever <code>range(1, ${p.n + 1})</code>. Com <code>range(1, ${p.n})</code>, o último canal seria ${p.n - 1}.`
       })
     }
 
