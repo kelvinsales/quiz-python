@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Notas do Quiz de Python — Professor</title>
+<style>
+  :root {
+    --azul: #2563EB;
+    --azul-claro: #EFF6FF;
+    --azul-escuro: #1E40AF;
+    --verde: #16A34A;
+    --verde-claro: #F0FDF4;
+    --vermelho: #DC2626;
+    --vermelho-claro: #FEF2F2;
+    --amarelo: #D97706;
+    --amarelo-claro: #FFFBEB;
+    --cinza-100: #F3F4F6;
+    --cinza-200: #E5E7EB;
+    --cinza-400: #9CA3AF;
+    --cinza-600: #4B5563;
+    --cinza-900: #111827;
+    --fonte: 'Segoe UI', system-ui, sans-serif;
+    --raio: 10px;
+    --sombra: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--fonte);
+    background: var(--cinza-100);
+    color: var(--cinza-900);
+    margin: 0;
+    padding: 32px 16px 48px;
+  }
+  .pagina { max-width: 1100px; margin: 0 auto; }
+  .topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .topo h1 { font-size: 22px; margin: 0; }
+  .topo .sub { font-size: 13px; color: var(--cinza-600); margin-top: 4px; }
+  .conta { font-size: 13px; color: var(--cinza-600); display: flex; gap: 10px; align-items: center; }
+  .card {
+    background: #fff;
+    border-radius: var(--raio);
+    box-shadow: var(--sombra);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .login { max-width: 420px; margin: 60px auto; text-align: center; }
+  .login h2 { margin: 0 0 8px; font-size: 20px; }
+  .login p { color: var(--cinza-600); font-size: 14px; margin: 0 0 20px; }
+  button, .btn {
+    font-family: var(--fonte);
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    background: var(--azul);
+    color: #fff;
+  }
+  button:hover { background: var(--azul-escuro); }
+  button:disabled { background: var(--cinza-400); cursor: default; }
+  button.secundario { background: #fff; color: var(--cinza-900); border: 1px solid var(--cinza-200); }
+  button.secundario:hover { background: var(--cinza-100); }
+  button.link { background: none; color: var(--azul); padding: 0; font-weight: 500; }
+  .aviso { margin-top: 12px; font-size: 14px; color: var(--vermelho); min-height: 20px; }
+  .barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .barra label { font-size: 14px; color: var(--cinza-600); }
+  select, input[type=search] {
+    font-family: var(--fonte);
+    font-size: 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--cinza-200);
+    border-radius: 8px;
+    background: #fff;
+  }
+  input[type=search] { min-width: 220px; }
+  .espaco { flex: 1; }
+  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .numero { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 16px 18px; }
+  .numero .valor { font-size: 26px; font-weight: 700; }
+  .numero .rotulo { font-size: 13px; color: var(--cinza-600); margin-top: 2px; }
+  .turma-info { font-size: 13px; color: var(--cinza-600); margin-top: 10px; }
+  .tabela-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--cinza-200); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--cinza-600); background: var(--cinza-100); cursor: pointer; user-select: none; }
+  th.num, td.num { text-align: center; }
+  th .seta { color: var(--cinza-400); }
+  tbody tr:hover { background: var(--azul-claro); }
+  td.email { color: var(--cinza-600); }
+  .nota { display: inline-block; min-width: 42px; padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+  .nota.alta { background: var(--verde-claro); color: var(--verde); }
+  .nota.media { background: var(--amarelo-claro); color: var(--amarelo); }
+  .nota.baixa { background: var(--vermelho-claro); color: var(--vermelho); }
+  .vazio { color: var(--cinza-400); }
+  .tempo { font-size: 11px; color: var(--amarelo); margin-left: 4px; }
+  .mensagem { text-align: center; color: var(--cinza-600); padding: 32px 0; font-size: 14px; }
+  .escondido { display: none !important; }
+</style>
+</head>
+<body>
+<div class="pagina">
+
+  <div class="topo">
+    <div>
+      <h1>Notas do Quiz de Python</h1>
+      <div class="sub">Introdução à Informática — página do professor</div>
+    </div>
+    <div class="conta escondido" id="conta">
+      <span id="conta-email"></span>
+      <button class="link" id="btn-sair">Sair</button>
+    </div>
+  </div>
+
+  <!-- Login -->
+  <div class="card login" id="tela-login">
+    <h2>Entrar</h2>
+    <p>Use a sua conta de professor do IFCE.</p>
+    <button id="btn-entrar">Entrar com Google</button>
+    <div class="aviso" id="login-aviso"></div>
+  </div>
+
+  <!-- Painel -->
+  <div class="escondido" id="tela-painel">
+    <div class="card">
+      <div class="barra">
+        <label for="sel-turma">Turma</label>
+        <select id="sel-turma"></select>
+        <input type="search" id="busca" placeholder="Buscar por nome, matrícula ou e-mail">
+        <span class="espaco"></span>
+        <button class="secundario" id="btn-atualizar">Atualizar</button>
+        <button id="btn-csv">Baixar CSV</button>
+      </div>
+      <div class="turma-info" id="turma-info"></div>
+    </div>
+
+    <div class="resumo">
+      <div class="numero"><div class="valor" id="r-alunos">—</div><div class="rotulo">alunos que entraram</div></div>
+      <div class="numero"><div class="valor" id="r-fizeram">—</div><div class="rotulo">fizeram ao menos uma tentativa</div></div>
+      <div class="numero"><div class="valor" id="r-media">—</div><div class="rotulo">média das melhores notas</div></div>
+      <div class="numero"><div class="valor" id="r-tentativas">—</div><div class="rotulo">tentativas registradas</div></div>
+    </div>
+
+    <div class="card">
+      <div class="tabela-wrap">
+        <table>
+          <thead id="cabecalho"></thead>
+          <tbody id="linhas"></tbody>
+        </table>
+      </div>
+      <div class="mensagem escondido" id="mensagem"></div>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getFirestore, getDocs, collection }
+  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCVtr_c4S8YcBAWDnbJITNysA9BvzWhzpE",
+  authDomain: "quiz-python-60bcb.firebaseapp.com",
+  projectId: "quiz-python-60bcb",
+  storageBucket: "quiz-python-60bcb.firebasestorage.app",
+  messagingSenderId: "42719933277",
+  appId: "1:42719933277:web:716638df7d9fd4a9972eb4"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+// Quem pode ler as notas é decidido pelas regras do Firestore (só a conta do professor).
+// Aqui só se recusa logo quem não usa uma conta de servidor do IFCE.
+const DOMINIO_PROFESSOR = '@ifce.edu.br';
+
+const $ = id => document.getElementById(id);
+const estado = { turmas: [], turma: null, linhas: [], ordem: { campo: 'nome', asc: true } };
+
+// ---------- login ----------
+$('btn-entrar').addEventListener('click', async () => {
+  $('login-aviso').textContent = '';
+  $('btn-entrar').disabled = true;
+  try {
+    const provedor = new GoogleAuthProvider();
+    provedor.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(auth, provedor);
+  } catch (e) {
+    if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      $('login-aviso').textContent = 'Não foi possível entrar. Tente de novo.';
+    }
+  } finally {
+    $('btn-entrar').disabled = false;
+  }
+});
+
+$('btn-sair').addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, async user => {
+  if (!user) { mostrarLogin(); return; }
+  const email = (user.email || '').toLowerCase();
+  if (!email.endsWith(DOMINIO_PROFESSOR)) {
+    await signOut(auth);
+    mostrarLogin('Esta página é só para a conta do professor.');
+    return;
+  }
+  $('conta-email').textContent = email;
+  $('conta').classList.remove('escondido');
+  $('tela-login').classList.add('escondido');
+  $('tela-painel').classList.remove('escondido');
+  await carregarTurmas();
+});
+
+function mostrarLogin(aviso = '') {
+  $('conta').classList.add('escondido');
+  $('tela-painel').classList.add('escondido');
+  $('tela-login').classList.remove('escondido');
+  $('login-aviso').textContent = aviso;
+}
+
+// ---------- dados ----------
+async function carregarTurmas() {
+  try {
+    const snap = await getDocs(collection(db, 'turmas'));
+    estado.turmas = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nome || a.id).localeCompare(b.nome || b.id, 'pt-BR'));
+  } catch (e) {
+    erroLeitura(e);
+    return;
+  }
+  const sel = $('sel-turma');
+  sel.innerHTML = '';
+  for (const t of estado.turmas) {
+    const op = document.createElement('option');
+    op.value = t.id;
+    op.textContent = t.nome ? `${t.nome} (${t.id})` : t.id;
+    sel.appendChild(op);
+  }
+  if (!estado.turmas.length) {
+    mensagem('Nenhuma turma cadastrada no banco.');
+    return;
+  }
+  const pedida = new URLSearchParams(location.search).get('turma');
+  sel.value = estado.turmas.some(t => t.id === pedida) ? pedida : estado.turmas[0].id;
+  await carregarTurma(sel.value);
+}
+
+async function carregarTurma(id) {
+  estado.turma = estado.turmas.find(t => t.id === id);
+  mensagem('Carregando...');
+  $('linhas').innerHTML = '';
+  $('btn-atualizar').disabled = true;
+  try {
+    const alunosSnap = await getDocs(collection(db, 'turmas', id, 'alunos'));
+    estado.linhas = await Promise.all(alunosSnap.docs.map(async a => {
+      const tSnap = await getDocs(collection(db, 'turmas', id, 'alunos', a.id, 'tentativas'));
+      const tentativas = tSnap.docs.map(d => d.data())
+        .map(t => ({ ...t, data: t.criadoEm?.toDate ? t.criadoEm.toDate() : null }))
+        .sort((x, y) => (x.numero || 0) - (y.numero || 0));
+      const notas = tentativas.map(t => Number(t.nota)).filter(n => !isNaN(n));
+      const ultima = tentativas.reduce((m, t) => (t.data && (!m || t.data > m) ? t.data : m), null);
+      const d = a.data();
+      return {
+        nome: d.nome || '',
+        matricula: d.matricula || '',
+        email: d.email || '',
+        tentativas,
+        qtd: tentativas.length,
+        melhor: notas.length ? Math.max(...notas) : null,
+        ultima
+      };
+    }));
+  } catch (e) {
+    erroLeitura(e);
+    return;
+  } finally {
+    $('btn-atualizar').disabled = false;
+  }
+  mostrarInfoTurma();
+  desenhar();
+}
+
+function erroLeitura(e) {
+  if (e && e.code === 'permission-denied') {
+    mensagem('Esta conta não tem permissão para ver as notas.');
+  } else {
+    mensagem('Não foi possível carregar os dados. Verifique a conexão e clique em Atualizar.');
+  }
+}
+
+// ---------- tela ----------
+function maxTentativas() {
+  const doBanco = Number(estado.turma?.maxTentativas) || 0;
+  const vistas = Math.max(0, ...estado.linhas.map(l => l.qtd));
+  return Math.max(doBanco, vistas, 1);
+}
+
+function mostrarInfoTurma() {
+  const t = estado.turma;
+  if (!t) { $('turma-info').textContent = ''; return; }
+  const partes = [];
+  partes.push(t.aberto ? 'Aberta' : 'Fechada');
+  const prazo = t.prazo?.toDate ? t.prazo.toDate() : null;
+  if (prazo) partes.push('prazo ' + prazo.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }));
+  if (t.maxTentativas) partes.push(`até ${t.maxTentativas} tentativas`);
+  if (t.modo) partes.push(t.modo === 'aula' ? 'modo aula' : 'modo casa');
+  $('turma-info').textContent = partes.join(' · ');
+}
+
+function linhasFiltradas() {
+  const q = $('busca').value.trim().toLowerCase();
+  let ls = estado.linhas;
+  if (q) ls = ls.filter(l => (l.nome + ' ' + l.matricula + ' ' + l.email).toLowerCase().includes(q));
+  const { campo, asc } = estado.ordem;
+  const v = l => campo === 'ultima' ? (l.ultima ? l.ultima.getTime() : -1)
+               : campo === 'melhor' ? (l.melhor ?? -1)
+               : campo === 'qtd' ? l.qtd
+               : (l[campo] || '').toString().toLowerCase();
+  return [...ls].sort((a, b) => {
+    const x = v(a), y = v(b);
+    const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'pt-BR');
+    return asc ? r : -r;
+  });
+}
+
+function desenhar() {
+  const n = maxTentativas();
+  const colunas = [
+    { campo: 'nome', texto: 'Nome' },
+    { campo: 'matricula', texto: 'Matrícula' },
+    { campo: 'email', texto: 'E-mail' },
+    { campo: 'qtd', texto: 'Tentativas', num: true },
+    ...Array.from({ length: n }, (_, i) => ({ texto: `T${i + 1}`, num: true })),
+    { campo: 'melhor', texto: 'Melhor nota', num: true },
+    { campo: 'ultima', texto: 'Última tentativa' }
+  ];
+  const tr = document.createElement('tr');
+  for (const c of colunas) {
+    const th = document.createElement('th');
+    if (c.num) th.className = 'num';
+    th.textContent = c.texto;
+    if (c.campo) {
+      if (estado.ordem.campo === c.campo) {
+        const s = document.createElement('span');
+        s.className = 'seta';
+        s.textContent = estado.ordem.asc ? ' ▲' : ' ▼';
+        th.appendChild(s);
+      }
+      th.addEventListener('click', () => {
+        estado.ordem = { campo: c.campo, asc: estado.ordem.campo === c.campo ? !estado.ordem.asc : c.campo === 'nome' };
+        desenhar();
+      });
+    } else {
+      th.style.cursor = 'default';
+    }
+    tr.appendChild(th);
+  }
+  $('cabecalho').innerHTML = '';
+  $('cabecalho').appendChild(tr);
+
+  const corpo = $('linhas');
+  corpo.innerHTML = '';
+  const ls = linhasFiltradas();
+  for (const l of ls) {
+    const linha = document.createElement('tr');
+    celula(linha, l.nome || '—');
+    celula(linha, l.matricula || '—');
+    celula(linha, l.email, 'email');
+    celula(linha, String(l.qtd), 'num');
+    for (let i = 0; i < n; i++) {
+      const t = l.tentativas[i];
+      const td = celula(linha, '', 'num');
+      if (t) {
+        td.appendChild(selo(Number(t.nota)));
+        if (t.porTempo) {
+          const s = document.createElement('span');
+          s.className = 'tempo';
+          s.title = 'Encerrada porque o tempo acabou';
+          s.textContent = '⏱';
+          td.appendChild(s);
+        }
+        if (t.data) td.title = t.data.toLocaleString('pt-BR');
+      } else {
+        td.innerHTML = '<span class="vazio">—</span>';
+      }
+    }
+    const tdM = celula(linha, '', 'num');
+    if (l.melhor !== null) tdM.appendChild(selo(l.melhor));
+    else tdM.innerHTML = '<span class="vazio">—</span>';
+    celula(linha, l.ultima ? l.ultima.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+    corpo.appendChild(linha);
+  }
+
+  if (!estado.linhas.length) mensagem('Nenhum aluno entrou nesta turma ainda.');
+  else if (!ls.length) mensagem('Nenhum aluno encontrado na busca.');
+  else $('mensagem').classList.add('escondido');
+
+  atualizarResumo();
+}
+
+function celula(linha, texto, classe) {
+  const td = document.createElement('td');
+  if (classe) td.className = classe;
+  td.textContent = texto;
+  linha.appendChild(td);
+  return td;
+}
+
+function selo(nota) {
+  const s = document.createElement('span');
+  s.className = 'nota ' + (nota >= 7 ? 'alta' : nota >= 5 ? 'media' : 'baixa');
+  s.textContent = formatarNota(nota);
+  return s;
+}
+
+function formatarNota(n) {
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function atualizarResumo() {
+  const ls = estado.linhas;
+  const comNota = ls.filter(l => l.melhor !== null);
+  $('r-alunos').textContent = ls.length;
+  $('r-fizeram').textContent = comNota.length;
+  $('r-media').textContent = comNota.length
+    ? formatarNota(comNota.reduce((s, l) => s + l.melhor, 0) / comNota.length)
+    : '—';
+  $('r-tentativas').textContent = ls.reduce((s, l) => s + l.qtd, 0);
+}
+
+function mensagem(texto) {
+  $('mensagem').textContent = texto;
+  $('mensagem').classList.remove('escondido');
+}
+
+// ---------- CSV ----------
+function baixarCSV() {
+  if (!estado.turma) return;
+  const n = maxTentativas();
+  const cab = ['Nome', 'Matrícula', 'E-mail', 'Tentativas',
+    ...Array.from({ length: n }, (_, i) => `T${i + 1}`), 'Melhor nota', 'Última tentativa'];
+  const linhas = [cab];
+  for (const l of linhasFiltradas()) {
+    linhas.push([
+      l.nome, l.matricula, l.email, l.qtd,
+      ...Array.from({ length: n }, (_, i) => l.tentativas[i] ? formatarNota(Number(l.tentativas[i].nota)) : ''),
+      l.melhor !== null ? formatarNota(l.melhor) : '',
+      l.ultima ? l.ultima.toLocaleString('pt-BR') : ''
+    ]);
+  }
+  // Separador ";" e vírgula decimal, para abrir direto no Excel e no LibreOffice em português.
+  const csv = linhas.map(c => c.map(campoCSV).join(';')).join('\r\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `notas-${estado.turma.id}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function campoCSV(v) {
+  let s = String(v ?? '');
+  // Evita que o Excel trate um nome começado por =, +, - ou @ como fórmula.
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+// ---------- eventos ----------
+$('sel-turma').addEventListener('change', e => carregarTurma(e.target.value));
+$('btn-atualizar').addEventListener('click', () => estado.turma && carregarTurma(estado.turma.id));
+$('btn-csv').addEventListener('click', baixarCSV);
+$('busca').addEventListener('input', desenhar);
+</script>
+</body>
+</html>
