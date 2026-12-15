@@ -110,6 +110,21 @@
   .config-aviso.erro { color: var(--vermelho); }
   .config-aviso.alerta { color: var(--amarelo); }
   .config-aviso.ok { color: var(--verde); }
+  .turma-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .link-quiz { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--cinza-600); }
+  .link-quiz code { background: var(--cinza-100); padding: 6px 8px; border-radius: 6px; word-break: break-all; font-size: 12px; color: var(--cinza-900); }
+  .form-turma { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .form-turma label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--cinza-600); }
+  .form-turma input, .form-turma select { font-family: var(--fonte); font-size: 15px; padding: 9px 10px; border: 1px solid var(--cinza-200); border-radius: 8px; background: #fff; width: 100%; }
+  .form-turma input:disabled { background: var(--cinza-100); color: var(--cinza-600); }
+  .form-turma .dica { font-size: 12px; color: var(--cinza-400); }
+  .form-turma label.marcar { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--cinza-900); }
+  .form-turma label.marcar input { width: auto; }
+  .form-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  button.perigo { background: var(--vermelho); }
+  button.perigo:hover { background: #B91C1C; }
+  .card-apagar { border: 2px solid var(--vermelho-claro); }
+  .card-apagar p { font-size: 14px; margin: 0 0 10px; }
   .escondido { display: none !important; }
 </style>
 </head>
@@ -147,6 +162,62 @@
         <button id="btn-csv">Baixar CSV</button>
       </div>
       <div class="turma-info" id="turma-info"></div>
+      <div class="config-aviso ok" id="turma-msg"></div>
+      <div class="link-quiz escondido" id="link-quiz">
+        Link do quiz para os alunos: <code id="link-quiz-texto"></code>
+        <button class="secundario" id="btn-copiar-link">Copiar link</button>
+      </div>
+      <div class="turma-acoes">
+        <button class="secundario" id="btn-nova-turma">Nova turma</button>
+        <button class="secundario" id="btn-editar-turma">Editar turma</button>
+        <button class="secundario" id="btn-apagar-turma">Apagar turma</button>
+      </div>
+    </div>
+
+    <div class="card escondido" id="card-turma">
+      <div class="config-titulo" id="form-turma-titulo">Nova turma</div>
+      <div class="form-turma">
+        <label>Nome da turma
+          <input type="text" id="t-nome" maxlength="60" placeholder="Ex.: Telecom 2027.1 - Turma A">
+        </label>
+        <label>Código no link
+          <input type="text" id="t-codigo" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <span class="dica" id="t-codigo-dica">Letras minúsculas, números e hífen. Não muda depois de criada.</span>
+        </label>
+        <label>Prazo para envio
+          <input type="datetime-local" id="t-prazo">
+        </label>
+        <label>Tentativas por aluno
+          <input type="number" id="t-tentativas" min="1" max="10" step="1" value="3">
+        </label>
+        <label>Onde os alunos respondem
+          <select id="t-modo">
+            <option value="casa">Em casa, sem limite de tempo</option>
+            <option value="aula">Em sala, com tempo limite</option>
+          </select>
+        </label>
+        <label id="campo-duracao" class="escondido">Tempo limite (minutos)
+          <input type="number" id="t-duracao" min="5" max="240" step="1" value="60">
+        </label>
+        <label class="marcar"><input type="checkbox" id="t-aberta" checked> Aberta para os alunos</label>
+      </div>
+      <div class="form-botoes">
+        <button id="btn-salvar-turma">Salvar turma</button>
+        <button class="secundario" id="btn-cancelar-turma">Cancelar</button>
+      </div>
+      <div class="config-aviso" id="turma-aviso"></div>
+    </div>
+
+    <div class="card card-apagar escondido" id="card-apagar">
+      <div class="config-titulo" id="apagar-titulo">Apagar turma</div>
+      <p id="apagar-texto"></p>
+      <p>Isso não pode ser desfeito. Se quiser guardar as notas, baixe o CSV antes.</p>
+      <div class="form-botoes">
+        <button class="secundario" id="btn-apagar-csv">Baixar CSV</button>
+        <button class="perigo" id="btn-confirmar-apagar">Apagar definitivamente</button>
+        <button class="secundario" id="btn-cancelar-apagar">Cancelar</button>
+      </div>
+      <div class="config-aviso" id="apagar-aviso"></div>
     </div>
 
     <div class="card" id="card-config">
@@ -205,7 +276,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getFirestore, getDocs, collection, doc, updateDoc }
+import { getFirestore, getDocs, getDoc, setDoc, collection, doc, updateDoc, writeBatch, Timestamp }
   from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -270,7 +341,7 @@ function mostrarLogin(aviso = '') {
 }
 
 // ---------- dados ----------
-async function carregarTurmas() {
+async function carregarTurmas(escolher) {
   try {
     const snap = await getDocs(collection(db, 'turmas'));
     estado.turmas = snap.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -288,10 +359,15 @@ async function carregarTurmas() {
     sel.appendChild(op);
   }
   if (!estado.turmas.length) {
-    mensagem('Nenhuma turma cadastrada no banco.');
+    estado.turma = null;
+    estado.linhas = [];
+    $('linhas').innerHTML = '';
+    mostrarInfoTurma();
+    atualizarResumo();
+    mensagem('Nenhuma turma cadastrada. Toque em Nova turma para criar a primeira.');
     return;
   }
-  const pedida = new URLSearchParams(location.search).get('turma');
+  const pedida = escolher || new URLSearchParams(location.search).get('turma');
   sel.value = estado.turmas.some(t => t.id === pedida) ? pedida : estado.turmas[0].id;
   await carregarTurma(sel.value);
 }
@@ -348,7 +424,14 @@ function maxTentativas() {
 
 function mostrarInfoTurma() {
   const t = estado.turma;
+  $('card-config').classList.toggle('escondido', !t);
+  $('btn-editar-turma').disabled = !t;
+  $('btn-apagar-turma').disabled = !t;
+  $('btn-csv').disabled = !t;
+  $('link-quiz').classList.toggle('escondido', !t);
+  $('turma-msg').textContent = '';
   if (!t) { $('turma-info').textContent = ''; return; }
+  $('link-quiz-texto').textContent = linkDoQuiz(t.id);
   const partes = [];
   partes.push(t.aberto ? 'Aberta' : 'Fechada');
   const prazo = t.prazo?.toDate ? t.prazo.toDate() : null;
@@ -639,6 +722,186 @@ function campoCSV(v) {
   return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
+// ---------- criar, editar e apagar turmas ----------
+// A turma é o documento turmas/{código}; o código vai no link do quiz (?turma=código).
+const CODIGO_VALIDO = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
+let editando = null;          // null = criando uma turma nova
+let codigoManual = false;     // o professor mexeu no código à mão
+
+function linkDoQuiz(id) {
+  const u = new URL('quiz-firebase.html', location.href);
+  u.search = '';
+  u.hash = '';
+  u.searchParams.set('turma', id);
+  return u.toString();
+}
+
+function codigoDoNome(nome) {
+  return nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+}
+
+// datetime-local usa a hora do aparelho, no formato AAAA-MM-DDTHH:MM
+function paraCampoData(d) {
+  const z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+
+function avisoTurma(texto, tipo = '') {
+  $('turma-aviso').textContent = texto;
+  $('turma-aviso').className = 'config-aviso ' + tipo;
+}
+
+function abrirFormTurma(turma) {
+  editando = turma || null;
+  codigoManual = !!turma;
+  $('card-apagar').classList.add('escondido');
+  $('form-turma-titulo').textContent = turma ? `Editar turma ${turma.nome || turma.id}` : 'Nova turma';
+  $('t-nome').value = turma ? (turma.nome || '') : '';
+  $('t-codigo').value = turma ? turma.id : '';
+  $('t-codigo').disabled = !!turma;
+  $('t-codigo-dica').textContent = turma
+    ? 'O código não muda, para o link que os alunos já têm continuar valendo.'
+    : 'Letras minúsculas, números e hífen. Não muda depois de criada.';
+  const prazo = turma?.prazo?.toDate ? turma.prazo.toDate() : null;
+  if (prazo) {
+    $('t-prazo').value = paraCampoData(prazo);
+  } else {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    d.setHours(23, 59, 0, 0);
+    $('t-prazo').value = paraCampoData(d);
+  }
+  $('t-tentativas').value = turma?.maxTentativas || 3;
+  $('t-modo').value = turma?.modo === 'aula' ? 'aula' : 'casa';
+  $('t-duracao').value = turma?.duracaoMin || 60;
+  $('t-aberta').checked = turma ? !!turma.aberto : true;
+  trocarModoTurma();
+  avisoTurma('');
+  $('btn-salvar-turma').disabled = false;
+  $('card-turma').classList.remove('escondido');
+  $('card-turma').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!turma) $('t-nome').focus();
+}
+
+function fecharFormTurma() {
+  $('card-turma').classList.add('escondido');
+  editando = null;
+}
+
+function trocarModoTurma() {
+  $('campo-duracao').classList.toggle('escondido', $('t-modo').value !== 'aula');
+}
+
+function lerFormTurma() {
+  const nome = $('t-nome').value.trim();
+  const id = editando ? editando.id : $('t-codigo').value.trim();
+  const prazoTexto = $('t-prazo').value;
+  const prazo = prazoTexto ? new Date(prazoTexto) : null;
+  const tentativas = Number($('t-tentativas').value);
+  const modo = $('t-modo').value;
+  const duracao = Number($('t-duracao').value);
+  if (!nome) return { erro: 'Escreva o nome da turma.' };
+  if (!CODIGO_VALIDO.test(id)) return { erro: 'O código precisa ter letras minúsculas, números ou hífen, sem espaço, e não pode começar nem terminar com hífen.' };
+  if (!prazo || isNaN(prazo)) return { erro: 'Escolha a data e a hora do prazo.' };
+  if (!Number.isInteger(tentativas) || tentativas < 1 || tentativas > 10) return { erro: 'Use de 1 a 10 tentativas.' };
+  if (modo === 'aula' && (!Number.isInteger(duracao) || duracao < 5 || duracao > 240)) return { erro: 'Use um tempo limite de 5 a 240 minutos.' };
+  const dados = { nome, aberto: $('t-aberta').checked, prazo: Timestamp.fromDate(prazo), maxTentativas: tentativas, modo };
+  if (modo === 'aula') dados.duracaoMin = duracao;
+  return { id, dados, prazo };
+}
+
+async function salvarTurma() {
+  const r = lerFormTurma();
+  if (r.erro) { avisoTurma(r.erro, 'erro'); return; }
+  $('btn-salvar-turma').disabled = true;
+  avisoTurma('Salvando...');
+  try {
+    if (editando) {
+      // Turma em modo casa não usa tempo limite; o campo antigo fica sem efeito.
+      await updateDoc(doc(db, 'turmas', r.id), r.dados);
+    } else {
+      const existe = await getDoc(doc(db, 'turmas', r.id));
+      if (existe.exists()) {
+        avisoTurma(`Já existe uma turma com o código "${r.id}". Escolha outro.`, 'erro');
+        $('btn-salvar-turma').disabled = false;
+        return;
+      }
+      await setDoc(doc(db, 'turmas', r.id), r.dados);
+    }
+  } catch (e) {
+    avisoTurma(e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para mudar turmas.'
+      : 'Não foi possível salvar. Verifique a conexão e tente de novo.', 'erro');
+    $('btn-salvar-turma').disabled = false;
+    return;
+  }
+  const criada = !editando;
+  fecharFormTurma();
+  await carregarTurmas(r.id);
+  const passou = r.prazo < new Date() ? ' O prazo já passou, então os alunos não conseguem enviar.' : '';
+  const fechada = r.dados.aberto ? '' : ' Ela está fechada: abra quando quiser liberar.';
+  mensagemTurma((criada ? 'Turma criada. Copie o link abaixo e passe aos alunos.' : 'Turma salva.') + fechada + passou);
+}
+
+// Aviso curto abaixo dos dados da turma; some ao trocar de turma
+function mensagemTurma(texto) {
+  $('turma-msg').textContent = texto;
+}
+
+function abrirApagar() {
+  const t = estado.turma;
+  if (!t) return;
+  fecharFormTurma();
+  const alunos = estado.linhas.length;
+  const tentativas = estado.linhas.reduce((s, l) => s + l.qtd, 0);
+  $('apagar-titulo').textContent = `Apagar a turma ${t.nome || t.id}?`;
+  $('apagar-texto').textContent = alunos
+    ? `Vão ser apagados ${alunos} ${alunos === 1 ? 'aluno' : 'alunos'} e ${tentativas} ${tentativas === 1 ? 'tentativa' : 'tentativas'} com as notas, e o link do quiz desta turma deixa de funcionar.`
+    : 'A turma ainda não tem alunos. O link do quiz desta turma deixa de funcionar.';
+  $('apagar-aviso').textContent = '';
+  $('apagar-aviso').className = 'config-aviso';
+  $('btn-confirmar-apagar').disabled = false;
+  $('card-apagar').classList.remove('escondido');
+  $('card-apagar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// O Firestore não apaga as subcoleções junto com o documento da turma,
+// então cada tentativa e cada aluno é apagado antes, em lotes.
+async function apagarTurma() {
+  const t = estado.turma;
+  if (!t) return;
+  $('btn-confirmar-apagar').disabled = true;
+  $('apagar-aviso').textContent = 'Apagando...';
+  $('apagar-aviso').className = 'config-aviso';
+  try {
+    const refs = [];
+    const alunos = await getDocs(collection(db, 'turmas', t.id, 'alunos'));
+    for (const a of alunos.docs) {
+      const tent = await getDocs(collection(db, 'turmas', t.id, 'alunos', a.id, 'tentativas'));
+      for (const x of tent.docs) refs.push(x.ref);
+      refs.push(a.ref);
+    }
+    refs.push(doc(db, 'turmas', t.id));
+    for (let i = 0; i < refs.length; i += 400) {
+      const lote = writeBatch(db);
+      for (const ref of refs.slice(i, i + 400)) lote.delete(ref);
+      await lote.commit();
+    }
+  } catch (e) {
+    $('apagar-aviso').textContent = e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para apagar a turma.'
+      : 'Não foi possível apagar tudo. Verifique a conexão e toque de novo em Apagar definitivamente.';
+    $('apagar-aviso').className = 'config-aviso erro';
+    $('btn-confirmar-apagar').disabled = false;
+    return;
+  }
+  $('card-apagar').classList.add('escondido');
+  const nome = t.nome || t.id;
+  await carregarTurmas();
+  if (estado.turma) mensagemTurma(`Turma ${nome} apagada.`);
+}
+
 // ---------- eventos ----------
 $('sel-turma').addEventListener('change', e => carregarTurma(e.target.value));
 $('btn-atualizar').addEventListener('click', () => estado.turma && carregarTurma(estado.turma.id));
@@ -648,6 +911,36 @@ $('q-total-input').addEventListener('input', conferirConfig);
 document.querySelectorAll('input[name="modo-questoes"]').forEach(r => r.addEventListener('change', trocarModo));
 $('btn-salvar-config').addEventListener('click', salvarConfig);
 $('busca').addEventListener('input', desenhar);
+$('btn-nova-turma').addEventListener('click', () => abrirFormTurma(null));
+$('btn-editar-turma').addEventListener('click', () => estado.turma && abrirFormTurma(estado.turma));
+$('btn-apagar-turma').addEventListener('click', abrirApagar);
+$('btn-cancelar-turma').addEventListener('click', fecharFormTurma);
+$('btn-salvar-turma').addEventListener('click', salvarTurma);
+$('t-modo').addEventListener('change', trocarModoTurma);
+$('t-nome').addEventListener('input', () => {
+  if (!editando && !codigoManual) $('t-codigo').value = codigoDoNome($('t-nome').value);
+});
+$('t-codigo').addEventListener('input', () => {
+  codigoManual = true;
+  $('t-codigo').value = $('t-codigo').value.toLowerCase().replace(/\s+/g, '-');
+});
+$('btn-cancelar-apagar').addEventListener('click', () => $('card-apagar').classList.add('escondido'));
+$('btn-confirmar-apagar').addEventListener('click', apagarTurma);
+$('btn-apagar-csv').addEventListener('click', baixarCSV);
+$('btn-copiar-link').addEventListener('click', async () => {
+  const texto = $('link-quiz-texto').textContent;
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    // Sem acesso à área de transferência: seleciona o link para copiar à mão.
+    const r = document.createRange();
+    r.selectNodeContents($('link-quiz-texto'));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    return;
+  }
+  $('btn-copiar-link').textContent = 'Copiado';
+  setTimeout(() => { $('btn-copiar-link').textContent = 'Copiar link'; }, 2000);
+});
 </script>
 </body>
 </html>
