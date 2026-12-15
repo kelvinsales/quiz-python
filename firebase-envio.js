@@ -1,0 +1,88 @@
+// firebase-envio.js — login Google e gravação no Firestore para o quiz-firebase.html
+// Carregado como módulo; expõe window.QuizFirebase para o script do quiz.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut }
+  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, getDocs, setDoc, collection, serverTimestamp }
+  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCVtr_c4S8YcBAWDnbJITNysA9BvzWhzpE",
+  authDomain: "quiz-python-60bcb.firebaseapp.com",
+  projectId: "quiz-python-60bcb",
+  storageBucket: "quiz-python-60bcb.firebasestorage.app",
+  messagingSenderId: "42719933277",
+  appId: "1:42719933277:web:716638df7d9fd4a9972eb4"
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+// Contas aceitas: alunos (@aluno.ifce.edu.br) e servidores (@ifce.edu.br).
+// Quem pode gravar de fato é decidido pelas regras do Firestore.
+const DOMINIOS = ['@aluno.ifce.edu.br', '@ifce.edu.br'];
+
+async function entrar() {
+  const provedor = new GoogleAuthProvider();
+  provedor.setCustomParameters({ prompt: 'select_account' });
+  const { user } = await signInWithPopup(auth, provedor);
+  const email = (user.email || '').toLowerCase();
+  if (!DOMINIOS.some(d => email.endsWith(d))) {
+    await signOut(auth);
+    throw new Error('Use a sua conta do IFCE (@aluno.ifce.edu.br).');
+  }
+  return { uid: user.uid, nome: user.displayName || '', email };
+}
+
+async function carregarConfig(turma) {
+  const snap = await getDoc(doc(db, 'turmas', turma));
+  if (!snap.exists()) return null;
+  const c = snap.data();
+  return { ...c, prazo: c.prazo && c.prazo.toDate ? c.prazo.toDate() : null };
+}
+
+async function carregarAluno(turma) {
+  const uid = auth.currentUser.uid;
+  const snap = await getDoc(doc(db, 'turmas', turma, 'alunos', uid));
+  return snap.exists() ? snap.data() : null;
+}
+
+async function salvarAluno(turma, dados) {
+  const uid = auth.currentUser.uid;
+  await setDoc(doc(db, 'turmas', turma, 'alunos', uid), {
+    nome: dados.nome, email: dados.email, matricula: dados.matricula
+  });
+}
+
+async function carregarTentativas(turma) {
+  const uid = auth.currentUser.uid;
+  const snap = await getDocs(collection(db, 'turmas', turma, 'alunos', uid, 'tentativas'));
+  return snap.docs.map(d => d.data()).sort((a, b) => a.numero - b.numero);
+}
+
+// Grava a tentativa e só resolve depois que o servidor confirmou.
+async function salvarTentativa(turma, numero, dados) {
+  const ref = doc(db, 'turmas', turma, 'alunos', auth.currentUser.uid, 'tentativas', String(numero));
+  const gravacao = setDoc(ref, { ...dados, numero, criadoEm: serverTimestamp() });
+  const limite = new Promise((_, rejeitar) =>
+    setTimeout(() => rejeitar(new Error('sem confirmação')), 10000));
+  try {
+    await Promise.race([gravacao, limite]);
+  } catch (e) {
+    // Se uma gravação anterior chegou, as regras recusam a repetição; confere se já existe.
+    try {
+      const snap = await getDoc(ref);
+      if (snap.exists()) return;
+    } catch (_) { /* sem rede: segue o erro original */ }
+    throw e;
+  }
+}
+
+async function sair() { await signOut(auth); }
+
+window.QuizFirebase = {
+  entrar, carregarConfig, carregarAluno, salvarAluno,
+  carregarTentativas, salvarTentativa, sair
+};
+window.dispatchEvent(new Event('quizfirebase-pronto'));
