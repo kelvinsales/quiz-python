@@ -364,7 +364,7 @@ const CATEGORIAS = [['sequencial', 'sequencial'], ['condicional', 'condicional']
 const PADRAO = { sequencial: 3, condicional: 3, laco: 2 };
 const MAX_QUESTOES = 8;
 // Tamanho do banco, lido do questoes.js e do tipos-novos.js carregados nesta página
-const banco = cat => (window.QUESTOES && window.QUESTOES[cat]) ? window.QUESTOES[cat].length : 0;
+const banco = cat => (typeof QUESTOES !== 'undefined' && QUESTOES[cat]) ? QUESTOES[cat].length : 0;
 
 // Modo "só o total": divide igualmente; o que sobra vai primeiro para
 // sequencial e depois para condicional, então o laço nunca fica com mais.
