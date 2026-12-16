@@ -19,20 +19,23 @@ const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db   = getFirestore(app);
 
-// Contas aceitas: alunos (@aluno.ifce.edu.br) e servidores (@ifce.edu.br).
-// Quem pode gravar de fato é decidido pelas regras do Firestore.
-const DOMINIOS = ['@aluno.ifce.edu.br', '@ifce.edu.br'];
-
+// Quem pode responder é decidido pelas regras do Firestore: contas
+// @aluno.ifce.edu.br, o professor e os convidados da turma (lista ou link).
 async function entrar() {
   const provedor = new GoogleAuthProvider();
   provedor.setCustomParameters({ prompt: 'select_account' });
   const { user } = await signInWithPopup(auth, provedor);
   const email = (user.email || '').toLowerCase();
-  if (!DOMINIOS.some(d => email.endsWith(d))) {
-    await signOut(auth);
-    throw new Error('Use a sua conta do IFCE (@aluno.ifce.edu.br).');
-  }
-  return { uid: user.uid, nome: user.displayName || '', email };
+  return { uid: user.uid, nome: user.displayName || '', email, doIfce: email.endsWith('@aluno.ifce.edu.br') };
+}
+
+// Link de convite: inclui o e-mail desta conta na lista de convidados da turma.
+// As regras só aceitam se o código for o atual e o link estiver ativo.
+async function entrarPorConvite(turma, codigo) {
+  const email = (auth.currentUser.email || '').toLowerCase();
+  await setDoc(doc(db, 'turmas', turma, 'convidados', email), {
+    email, codigo, viaLink: true, criadoEm: serverTimestamp()
+  });
 }
 
 async function carregarConfig(turma) {
@@ -95,7 +98,7 @@ async function salvarTentativa(turma, numero, dados) {
 async function sair() { await signOut(auth); }
 
 window.QuizFirebase = {
-  entrar, carregarConfig, carregarLiberacao, carregarAluno, salvarAluno,
+  entrar, entrarPorConvite, carregarConfig, carregarLiberacao, carregarAluno, salvarAluno,
   carregarTentativas, salvarTentativa, sair
 };
 window.dispatchEvent(new Event('quizfirebase-pronto'));

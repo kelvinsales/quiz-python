@@ -345,7 +345,8 @@
   <div id="entrada-login">
     <button class="btn btn-primario" id="btn-google">Entrar com Google</button>
     <div id="entrada-aviso" style="margin-top:12px; font-size:14px; color:var(--cinza-600); text-align:center;">
-      Use a sua conta do IFCE (@aluno.ifce.edu.br).
+      Use a sua conta do IFCE (@aluno.ifce.edu.br).<br>
+      Se ainda não tem, use o link de convite do professor ou peça a ele para incluir o seu e-mail.
     </div>
   </div>
 
@@ -623,7 +624,25 @@ document.getElementById('btn-google').addEventListener('click', async () => {
   avisoEntrada('Entrando...');
   try {
     estado.usuario = await QF.entrar();
-    const cfg = await QF.carregarConfig(estado.turma);
+    let cfg;
+    try {
+      cfg = await QF.carregarConfig(estado.turma);
+    } catch (e) {
+      // Conta fora do IFCE que abriu o link de convite: entra na lista e tenta de novo.
+      const convite = new URLSearchParams(location.search).get('convite');
+      if (!(e && e.code === 'permission-denied') || !convite || estado.usuario.doIfce) throw e;
+      try {
+        await QF.entrarPorConvite(estado.turma, convite);
+      } catch (e2) {
+        if (e2 && e2.code === 'permission-denied') {
+          const erro = new Error('Este link de convite não vale mais. Peça um novo ao professor.');
+          erro.sair = true;
+          throw erro;
+        }
+        throw e2;
+      }
+      cfg = await QF.carregarConfig(estado.turma);
+    }
     if (!cfg) throw new Error(`Turma "${estado.turma}" não encontrada.`);
     // Liberação do professor só para este aluno: mais tentativas e outro prazo,
     // mesmo com a turma fechada. As regras do banco conferem de novo.
@@ -673,9 +692,13 @@ document.getElementById('btn-google').addEventListener('click', async () => {
   } catch (e) {
     console.warn('Login:', e);
     btn.disabled = false;
+    const conta = estado.usuario ? estado.usuario.email : '';
     const msg = (e && e.code === 'permission-denied')
-      ? 'Esta conta não tem acesso a esta turma.'
+      ? (estado.usuario && !estado.usuario.doIfce
+          ? `A conta ${conta} não tem acesso a esta turma. Quem ainda não tem conta do IFCE precisa do link de convite do professor ou pedir a ele para incluir o seu e-mail.`
+          : 'Esta conta não tem acesso a esta turma.')
       : (e && e.message) || 'Não foi possível entrar.';
+    if (QF.sair && (e && (e.code === 'permission-denied' || e.sair))) QF.sair().catch(() => {});
     avisoEntrada(msg, true);
   }
 });

@@ -129,6 +129,15 @@
   button.perigo:hover { background: #B91C1C; }
   .card-apagar { border: 2px solid var(--vermelho-claro); }
   .card-apagar p { font-size: 14px; margin: 0 0 10px; }
+  .convite-sub { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  .convidados-add { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+  .convidados-add textarea { flex: 1 1 240px; font-family: var(--fonte); font-size: 14px; padding: 8px 10px; border: 1px solid var(--cinza-200); border-radius: 8px; resize: vertical; }
+  .lista-convidados { list-style: none; margin: 12px 0 0; padding: 0; }
+  .lista-convidados li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--cinza-100); font-size: 14px; }
+  .lista-convidados .email { flex: 1 1 200px; word-break: break-all; }
+  .lista-convidados .marca { font-size: 12px; color: var(--cinza-400); }
+  .lista-convidados .marca.entrou { color: var(--verde); }
+  .lista-vazia { font-size: 13px; color: var(--cinza-400); margin-top: 10px; }
   .escondido { display: none !important; }
 </style>
 </head>
@@ -275,6 +284,29 @@
       <div class="config-aviso" id="config-aviso"></div>
     </div>
 
+    <div class="card escondido" id="card-convidados">
+      <div class="config-titulo">Alunos sem conta do IFCE</div>
+      <p class="liberar-texto">Quem ainda não tem e-mail @aluno.ifce.edu.br pode entrar com outra conta Google, se o e-mail estiver na lista abaixo ou se usar o link de convite.</p>
+      <div class="convite-sub">Link de convite</div>
+      <div class="link-quiz" id="convite-link">
+        <code id="convite-link-texto"></code>
+        <button class="secundario" id="btn-copiar-convite">Copiar link</button>
+      </div>
+      <div class="dica" id="convite-estado"></div>
+      <div class="form-botoes">
+        <button id="btn-ativar-convite">Criar link</button>
+        <button class="secundario escondido" id="btn-trocar-convite">Trocar código</button>
+        <button class="secundario escondido" id="btn-desativar-convite">Desativar link</button>
+      </div>
+      <div class="convite-sub">E-mails convidados</div>
+      <div class="convidados-add">
+        <textarea id="convidados-novos" rows="2" placeholder="nome@gmail.com, outro@gmail.com"></textarea>
+        <button id="btn-add-convidados">Adicionar</button>
+      </div>
+      <ul class="lista-convidados" id="lista-convidados"></ul>
+      <div class="config-aviso" id="convidados-aviso"></div>
+    </div>
+
     <div class="resumo">
       <div class="numero"><div class="valor" id="r-alunos">—</div><div class="rotulo">alunos que entraram</div></div>
       <div class="numero"><div class="valor" id="r-fizeram">—</div><div class="rotulo">fizeram ao menos uma tentativa</div></div>
@@ -322,7 +354,7 @@ const db   = getFirestore(app);
 const DOMINIO_PROFESSOR = '@ifce.edu.br';
 
 const $ = id => document.getElementById(id);
-const estado = { turmas: [], turma: null, linhas: [], ordem: { campo: 'nome', asc: true } };
+const estado = { turmas: [], turma: null, linhas: [], convidados: [], convite: null, ordem: { campo: 'nome', asc: true } };
 
 // ---------- login ----------
 $('btn-entrar').addEventListener('click', async () => {
@@ -439,6 +471,7 @@ async function carregarTurma(id) {
   }
   mostrarInfoTurma();
   desenhar();
+  carregarConvidados(id);
 }
 
 function erroLeitura(e) {
@@ -459,6 +492,7 @@ function maxTentativas() {
 function mostrarInfoTurma() {
   const t = estado.turma;
   $('card-config').classList.toggle('escondido', !t);
+  $('card-convidados').classList.toggle('escondido', !t);
   $('btn-editar-turma').disabled = !t;
   $('btn-apagar-turma').disabled = !t;
   $('btn-csv').disabled = !t;
@@ -1054,6 +1088,9 @@ async function apagarTurma() {
     }
     const libs = await getDocs(collection(db, 'turmas', t.id, 'liberacoes'));
     for (const x of libs.docs) refs.push(x.ref);
+    const convs = await getDocs(collection(db, 'turmas', t.id, 'convidados'));
+    for (const x of convs.docs) refs.push(x.ref);
+    refs.push(doc(db, 'turmas', t.id, 'privado', 'convite'));
     refs.push(doc(db, 'turmas', t.id));
     for (let i = 0; i < refs.length; i += 400) {
       const lote = writeBatch(db);
@@ -1073,6 +1110,186 @@ async function apagarTurma() {
   await carregarTurmas();
   if (estado.turma) mensagemTurma(`Turma ${nome} apagada.`);
 }
+
+// ---------- alunos sem conta do IFCE ----------
+// Lista em turmas/{t}/convidados/{e-mail em minúsculas}; o código do link
+// fica em turmas/{t}/privado/convite, que só o professor lê.
+const DOMINIO_ALUNO = '@aluno.ifce.edu.br';
+
+function avisoConvidados(texto, tipo) {
+  $('convidados-aviso').textContent = texto;
+  $('convidados-aviso').className = 'config-aviso' + (tipo ? ' ' + tipo : '');
+}
+
+function novoCodigo() {
+  const letras = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const n = new Uint32Array(10);
+  crypto.getRandomValues(n);
+  return Array.from(n, x => letras[x % letras.length]).join('');
+}
+
+function linkConvite(id, codigo) {
+  const u = new URL(linkDoQuiz(id));
+  u.searchParams.set('convite', codigo);
+  return u.toString();
+}
+
+async function carregarConvidados(id) {
+  estado.convidados = [];
+  estado.convite = null;
+  avisoConvidados('');
+  try {
+    const [lista, conv] = await Promise.all([
+      getDocs(collection(db, 'turmas', id, 'convidados')),
+      getDoc(doc(db, 'turmas', id, 'privado', 'convite'))
+    ]);
+    if (estado.turma?.id !== id) return;
+    estado.convidados = lista.docs.map(d => ({ email: d.id, viaLink: !!d.data().viaLink }))
+      .sort((a, b) => a.email.localeCompare(b.email));
+    estado.convite = conv.exists() ? conv.data() : null;
+  } catch (e) {
+    avisoConvidados(e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para ver os convidados.'
+      : 'Não foi possível carregar os convidados. Toque em Atualizar.', 'erro');
+  }
+  desenharConvidados();
+}
+
+function desenharConvidados() {
+  const t = estado.turma;
+  if (!t) return;
+  const c = estado.convite;
+  const ativo = !!(c && c.ativo && c.codigo);
+  $('convite-link').classList.toggle('escondido', !ativo);
+  $('convite-link-texto').textContent = ativo ? linkConvite(t.id, c.codigo) : '';
+  $('convite-estado').textContent = ativo
+    ? 'Quem abrir este link com qualquer conta Google entra na lista abaixo. Se o link chegar a quem não deve, toque em Trocar código.'
+    : (c ? 'O link está desativado. Quem já entrou por ele continua na lista.' : 'Ainda não há link de convite para esta turma.');
+  $('btn-ativar-convite').textContent = c ? 'Ativar link' : 'Criar link';
+  $('btn-ativar-convite').classList.toggle('escondido', ativo);
+  $('btn-trocar-convite').classList.toggle('escondido', !c);
+  $('btn-desativar-convite').classList.toggle('escondido', !ativo);
+
+  const entraram = new Set(estado.linhas.map(l => (l.email || '').toLowerCase()));
+  const ul = $('lista-convidados');
+  ul.innerHTML = '';
+  if (!estado.convidados.length) {
+    const li = document.createElement('li');
+    li.className = 'lista-vazia';
+    li.textContent = 'Nenhum e-mail convidado nesta turma.';
+    ul.appendChild(li);
+    return;
+  }
+  for (const g of estado.convidados) {
+    const li = document.createElement('li');
+    const email = document.createElement('span');
+    email.className = 'email';
+    email.textContent = g.email;
+    li.appendChild(email);
+    if (g.viaLink) {
+      const m = document.createElement('span');
+      m.className = 'marca';
+      m.textContent = 'pelo link';
+      li.appendChild(m);
+    }
+    if (entraram.has(g.email)) {
+      const m = document.createElement('span');
+      m.className = 'marca entrou';
+      m.textContent = 'já entrou';
+      li.appendChild(m);
+    }
+    const b = document.createElement('button');
+    b.className = 'link';
+    b.textContent = 'Remover';
+    b.addEventListener('click', () => removerConvidado(g.email, b));
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+}
+
+async function adicionarConvidados() {
+  const t = estado.turma;
+  if (!t) return;
+  const partes = $('convidados-novos').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  if (!partes.length) { avisoConvidados('Digite ao menos um e-mail.', 'erro'); return; }
+  const invalidos = partes.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (invalidos.length) { avisoConvidados('E-mail inválido: ' + invalidos.join(', '), 'erro'); return; }
+  const doIfce = partes.filter(x => x.endsWith(DOMINIO_ALUNO));
+  const ja = new Set(estado.convidados.map(g => g.email));
+  const novos = [...new Set(partes)].filter(x => !x.endsWith(DOMINIO_ALUNO) && !ja.has(x));
+  $('btn-add-convidados').disabled = true;
+  try {
+    for (const email of novos) {
+      await setDoc(doc(db, 'turmas', t.id, 'convidados', email), { email, criadoEm: Timestamp.now() });
+    }
+  } catch (e) {
+    $('btn-add-convidados').disabled = false;
+    avisoConvidados(e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para incluir convidados.'
+      : 'Não foi possível salvar. Verifique a conexão e tente de novo.', 'erro');
+    await carregarConvidados(t.id);
+    return;
+  }
+  $('btn-add-convidados').disabled = false;
+  $('convidados-novos').value = '';
+  await carregarConvidados(t.id);
+  const msgs = [];
+  if (novos.length) msgs.push(novos.length === 1 ? '1 e-mail incluído.' : `${novos.length} e-mails incluídos.`);
+  if (doIfce.length) msgs.push('Contas @aluno.ifce.edu.br já entram sem convite.');
+  if (partes.length > novos.length + doIfce.length) msgs.push('E-mails que já estavam na lista foram ignorados.');
+  avisoConvidados(msgs.join(' '), novos.length ? 'ok' : 'alerta');
+}
+
+async function removerConvidado(email, botao) {
+  const t = estado.turma;
+  if (!t) return;
+  botao.disabled = true;
+  try {
+    await deleteDoc(doc(db, 'turmas', t.id, 'convidados', email));
+  } catch (e) {
+    botao.disabled = false;
+    avisoConvidados('Não foi possível remover. Verifique a conexão e tente de novo.', 'erro');
+    return;
+  }
+  await carregarConvidados(t.id);
+  const ativo = estado.convite && estado.convite.ativo;
+  avisoConvidados(`${email} removido.` + (ativo ? ' Com o link ativo, a pessoa pode voltar por ele.' : ''), 'ok');
+}
+
+async function salvarConvite(dados, texto) {
+  const t = estado.turma;
+  if (!t) return;
+  for (const b of ['btn-ativar-convite', 'btn-trocar-convite', 'btn-desativar-convite']) $(b).disabled = true;
+  try {
+    await setDoc(doc(db, 'turmas', t.id, 'privado', 'convite'), dados);
+    estado.convite = dados;
+    desenharConvidados();
+    avisoConvidados(texto, 'ok');
+  } catch (e) {
+    avisoConvidados(e && e.code === 'permission-denied'
+      ? 'Esta conta não tem permissão para mudar o link.'
+      : 'Não foi possível salvar. Verifique a conexão e tente de novo.', 'erro');
+  } finally {
+    for (const b of ['btn-ativar-convite', 'btn-trocar-convite', 'btn-desativar-convite']) $(b).disabled = false;
+  }
+}
+
+$('btn-add-convidados').addEventListener('click', adicionarConvidados);
+$('btn-ativar-convite').addEventListener('click', () => {
+  const c = estado.convite;
+  salvarConvite({ codigo: (c && c.codigo) || novoCodigo(), ativo: true }, c ? 'Link ativado.' : 'Link criado.');
+});
+$('btn-trocar-convite').addEventListener('click', () =>
+  salvarConvite({ codigo: novoCodigo(), ativo: !!(estado.convite && estado.convite.ativo) },
+    'Código trocado. O link antigo não vale mais.'));
+$('btn-desativar-convite').addEventListener('click', () =>
+  salvarConvite({ codigo: estado.convite.codigo, ativo: false }, 'Link desativado.'));
+$('btn-copiar-convite').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('convite-link-texto').textContent); }
+  catch (e) { avisoConvidados('Não foi possível copiar. Selecione o link e copie à mão.', 'alerta'); return; }
+  $('btn-copiar-convite').textContent = 'Copiado';
+  setTimeout(() => { $('btn-copiar-convite').textContent = 'Copiar link'; }, 2000);
+});
 
 // ---------- eventos ----------
 $('sel-turma').addEventListener('change', e => carregarTurma(e.target.value));
